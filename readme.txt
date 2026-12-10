@@ -123,6 +123,18 @@ The page shows a price but does not say which currency it is in. Choose the curr
 
 That competitor sells in another currency. Go to WooCommerce → Rival Prices → Settings → Exchange rates and fill in the rate for that currency.
 
+= Why does Self-check say my shop is in "Coming soon" mode? =
+
+WooCommerce's "Coming soon" mode is on for your store. Visitors and search engines then see the coming-soon page instead of your products, so the Self-check finds no product data. Turn that mode off, or run the check again after the store is live.
+
+= Some products are missing from Self-check =
+
+Self-check reads published products that visitors can see. It skips drafts, password-protected products, and products hidden from both the catalogue and search (catalog visibility "Hidden"). Those products do not appear in search results, so there is nothing to check. Make a product visible to include it.
+
+= Does Self-check contact other sites? =
+
+No. It requests only your own product pages, one at a time, the same way a visitor would. No other site is contacted, and no product or customer data is sent.
+
 = Does the plugin contact any other service? =
 
 Only the competitor pages you add, your own product pages when you run the Self-check, and open.er-api.com if you click "Fill in today's official rates". Nothing else is sent anywhere.
@@ -136,6 +148,7 @@ No. It only reads and reports. Your prices are never changed.
 1. Overview of all products and their cheapest rival.
 2. The Rival prices box on a product, with price history.
 3. Settings.
+4. The Self-check tab, listing products with missing or wrong product data.
 
 == Changelog ==
 
