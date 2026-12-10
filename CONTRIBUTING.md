@@ -5,7 +5,9 @@ Thanks for helping. Bug reports, translations, docs, tests and code are all welc
 ## Before you start
 
 - Look for an open issue first. If there is none, open one and say what you'd like to change, so we can agree on the approach before you spend time on it.
-- Comment on the issue you're taking, so two people don't do the same work.
+- **Claim an issue before you start.** Comment on it ("I'd like to take this"), and the maintainer will assign it to you. Please wait for that before opening a pull request, so two people don't do the same work. An issue that is already assigned is taken.
+- If you can't continue, just say so in the issue. A claim with no update for 14 days may be passed to someone else.
+- **good first issue** tasks are kept for people making their first contributions. If you have already had a pull request merged here, please leave them for newcomers and pick another issue.
 - English or Persian (فارسی) is fine in issues and pull requests.
 
 ## Set up
@@ -45,6 +47,7 @@ If you fix a bug, add a test that fails without your fix. If you add a feature, 
 - Link the issue (`Fixes #12`).
 - Make sure GitHub Actions is green.
 - For changes to the admin screens, add a before/after screenshot.
+- AI tools are fine to use. Say so in the pull request, and only describe what you have checked yourself. Pull requests from automated accounts or agents are welcome only on issues they were assigned. Others may be closed without review.
 
 ## Translations
 
