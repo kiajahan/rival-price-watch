@@ -35,6 +35,10 @@
 #rpw-links table.rpw-links input[name="rpw_label[]"], #rpw-links table.rpw-links input[name="rpw_match[]"] { min-width: 7em; }
 #rpw-links .rpw-remove { font-size: 20px; line-height: 1; color: #b32d2e; text-decoration: none; }
 #rpw-links .dashicons-editor-help { font-size: 16px; color: #646970; vertical-align: middle; }
+#rpw-links .rpw-help-toggle { padding: 0; min-height: 0; vertical-align: middle; cursor: pointer; }
+#rpw-links .rpw-help-toggle:hover .dashicons, #rpw-links .rpw-help-toggle[aria-expanded="true"] .dashicons { color: #2271b1; }
+#rpw-links .rpw-col-help { border-inline-start: 4px solid #72aee6; background: #f0f6fc; padding: 8px 12px; margin: 8px 0; max-width: 760px; }
+#rpw-links .rpw-col-help p { margin: 2px 0 0; }
 .rpw-latest { border-block-start: 1px solid #dcdcde; margin-block-start: 12px; padding-block-start: 4px; }
 .rpw-chart { max-width: 640px; margin: 8px 0; }
 .rpw-chart svg { width: 100%; height: auto; background: #f6f7f7; border-radius: 4px; }

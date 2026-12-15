@@ -83,7 +83,44 @@
 			} );
 	}
 
+	// Column help (#7): each help button opens its panel under the table; one panel at a time.
+	function setHelp( button, open ) {
+		var panel = document.getElementById( button.getAttribute( 'aria-controls' ) );
+		if ( ! panel ) {
+			return;
+		}
+		button.setAttribute( 'aria-expanded', open ? 'true' : 'false' );
+		panel.hidden = ! open;
+	}
+
+	function openHelpButton() {
+		return box.querySelector( '.rpw-help-toggle[aria-expanded="true"]' );
+	}
+
+	box.addEventListener( 'keydown', function ( e ) {
+		if ( 'Escape' !== e.key ) {
+			return;
+		}
+		var open = openHelpButton();
+		if ( open ) {
+			e.preventDefault();
+			setHelp( open, false );
+			open.focus();
+		}
+	} );
+
 	box.addEventListener( 'click', function ( e ) {
+		var help = e.target.closest( '.rpw-help-toggle' );
+		if ( help ) {
+			e.preventDefault();
+			var wasOpen = 'true' === help.getAttribute( 'aria-expanded' );
+			var other = openHelpButton();
+			if ( other && other !== help ) {
+				setHelp( other, false );
+			}
+			setHelp( help, ! wasOpen );
+			return;
+		}
 		if ( e.target.closest( '.rpw-add' ) ) {
 			e.preventDefault();
 			if ( tbody.rows.length >= max ) {

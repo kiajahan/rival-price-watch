@@ -484,22 +484,22 @@ msgstr ""
 msgid "Name (optional)"
 msgstr ""
 
-msgid "Only needed when the competitor page lists several versions of the product. Type words that describe the right one, for example: 256GB black (each word must appear as a whole word), or choose Exact SKU / barcode / MPN and type its code. Leave empty to use the first product on the page."
-msgstr ""
-
 msgid "Variant (optional)"
-msgstr ""
-
-msgid "Which currency this site sells in. Auto-detect reads it from the page; if the page does not say, the link is not compared until you choose one here."
 msgstr ""
 
 msgid "Currency"
 msgstr ""
 
-msgid "The competitor price is multiplied by this number before comparing, for example 1.1 if the site shows prices without a 10% tax. Leave it at 1 in most cases."
+msgid "Price × "
 msgstr ""
 
-msgid "Price × "
+msgid "Only needed when the competitor page lists several versions of the product. Type words that describe the right one, for example: 256GB black (each word must appear as a whole word), or choose Exact SKU / barcode / MPN and type its code. Leave empty to use the first product on the page."
+msgstr ""
+
+msgid "Which currency this site sells in. Auto-detect reads it from the page; if the page does not say, the link is not compared until you choose one here."
+msgstr ""
+
+msgid "The competitor price is multiplied by this number before comparing, for example 1.1 if the site shows prices without a 10% tax. Leave it at 1 in most cases."
 msgstr ""
 
 msgid "+ Add competitor"
@@ -534,6 +534,10 @@ msgid "(set a price or an exchange rate to compare)"
 msgstr ""
 
 msgid "The link settings were changed. The price is read again at the next check."
+msgstr ""
+
+#, php-format
+msgid "Help: %s"
 msgstr ""
 
 msgid "Match the variant by"

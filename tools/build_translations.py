@@ -117,6 +117,7 @@ FA = {
     # Currencies.
     'Currency': 'واحد پول',
     'Auto-detect': 'تشخیص خودکار',
+    'Help: %s': 'راهنما: %s',
     'Which currency this site sells in. Auto-detect reads it from the page; if the page does not say, the link is not compared until you choose one here.':
         'این سایت با چه واحد پولی می‌فروشد. «تشخیص خودکار» آن را از صفحه می‌خواند؛ اگر صفحه چیزی نگوید، تا وقتی واحد پول را اینجا انتخاب نکنید این لینک مقایسه نمی‌شود.',
     'The competitor price is multiplied by this number before comparing, for example 1.1 if the site shows prices without a 10% tax. Leave it at 1 in most cases.':

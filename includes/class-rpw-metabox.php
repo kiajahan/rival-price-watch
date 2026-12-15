@@ -50,9 +50,9 @@ class RPW_Metabox {
 				<tr>
 					<th><?php esc_html_e( 'Competitor product link', 'rival-price-watch' ); ?></th>
 					<th><?php esc_html_e( 'Name (optional)', 'rival-price-watch' ); ?></th>
-					<th title="<?php esc_attr_e( 'Only needed when the competitor page lists several versions of the product. Type words that describe the right one, for example: 256GB black (each word must appear as a whole word), or choose Exact SKU / barcode / MPN and type its code. Leave empty to use the first product on the page.', 'rival-price-watch' ); ?>"><?php esc_html_e( 'Variant (optional)', 'rival-price-watch' ); ?> <span class="dashicons dashicons-editor-help"></span></th>
-					<th title="<?php esc_attr_e( 'Which currency this site sells in. Auto-detect reads it from the page; if the page does not say, the link is not compared until you choose one here.', 'rival-price-watch' ); ?>"><?php esc_html_e( 'Currency', 'rival-price-watch' ); ?> <span class="dashicons dashicons-editor-help"></span></th>
-					<th title="<?php esc_attr_e( 'The competitor price is multiplied by this number before comparing, for example 1.1 if the site shows prices without a 10% tax. Leave it at 1 in most cases.', 'rival-price-watch' ); ?>"><?php esc_html_e( 'Price × ', 'rival-price-watch' ); ?> <span class="dashicons dashicons-editor-help"></span></th>
+					<th><?php esc_html_e( 'Variant (optional)', 'rival-price-watch' ); ?> <?php self::help_button( 'variant', __( 'Variant (optional)', 'rival-price-watch' ) ); ?></th>
+					<th><?php esc_html_e( 'Currency', 'rival-price-watch' ); ?> <?php self::help_button( 'currency', __( 'Currency', 'rival-price-watch' ) ); ?></th>
+					<th><?php esc_html_e( 'Price × ', 'rival-price-watch' ); ?> <?php self::help_button( 'factor', __( 'Price × ', 'rival-price-watch' ) ); ?></th>
 					<th></th>
 				</tr>
 			</thead>
@@ -66,6 +66,21 @@ class RPW_Metabox {
 			</tbody>
 		</table>
 		</div>
+		<?php
+		// Column help (#7): shown on demand under the table, so it works with the keyboard,
+		// on touch screens and with screen readers, unlike a title="" tooltip.
+		$rpw_help = array(
+			'variant'  => array( __( 'Variant (optional)', 'rival-price-watch' ), __( 'Only needed when the competitor page lists several versions of the product. Type words that describe the right one, for example: 256GB black (each word must appear as a whole word), or choose Exact SKU / barcode / MPN and type its code. Leave empty to use the first product on the page.', 'rival-price-watch' ) ),
+			'currency' => array( __( 'Currency', 'rival-price-watch' ), __( 'Which currency this site sells in. Auto-detect reads it from the page; if the page does not say, the link is not compared until you choose one here.', 'rival-price-watch' ) ),
+			'factor'   => array( __( 'Price × ', 'rival-price-watch' ), __( 'The competitor price is multiplied by this number before comparing, for example 1.1 if the site shows prices without a 10% tax. Leave it at 1 in most cases.', 'rival-price-watch' ) ),
+		);
+		foreach ( $rpw_help as $rpw_key => $rpw_text ) :
+			?>
+			<div class="rpw-col-help" id="rpw-help-<?php echo esc_attr( $rpw_key ); ?>" hidden>
+				<strong><?php echo esc_html( trim( $rpw_text[0] ) ); ?></strong>
+				<p><?php echo esc_html( $rpw_text[1] ); ?></p>
+			</div>
+		<?php endforeach; ?>
 		<template id="rpw-row-template"><?php self::row( self::blank() ); ?></template>
 		<div class="rpw-preview" hidden aria-live="polite"></div>
 		<p>
@@ -220,6 +235,20 @@ class RPW_Metabox {
 			'match'    => '',
 			'mode'     => 'words',
 		);
+	}
+
+	/**
+	 * Help button for a column header. It opens the matching help panel under the table.
+	 *
+	 * @param string $key  Column key: variant, currency or factor.
+	 * @param string $name Translated column name, used in the button's accessible name.
+	 */
+	private static function help_button( $key, $name ) {
+		/* translators: %s: column name, for example "Currency". */
+		$label = sprintf( __( 'Help: %s', 'rival-price-watch' ), trim( $name ) );
+		?>
+		<button type="button" class="button-link rpw-help-toggle" aria-expanded="false" aria-controls="rpw-help-<?php echo esc_attr( $key ); ?>" aria-label="<?php echo esc_attr( $label ); ?>"><span class="dashicons dashicons-editor-help" aria-hidden="true"></span></button>
+		<?php
 	}
 
 	/**

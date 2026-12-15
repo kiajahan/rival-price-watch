@@ -498,6 +498,10 @@ msgid "Currency"
 msgstr "العملة"
 
 #, php-format
+msgid "Help: %s"
+msgstr "مساعدة: %s"
+
+#, php-format
 msgid "The competitor price is multiplied by this number before comparing, for example 1.1 if the site shows prices without a 10% tax. Leave it at 1 in most cases."
 msgstr "يُضرب سعر المنافس في هذا الرقم قبل المقارنة، مثلًا 1.1 إذا كان الموقع يعرض الأسعار دون ضريبة 10٪. اتركه 1 في معظم الحالات."
 
