@@ -50,6 +50,14 @@ foreach ( $numbers as $n ) {
 	rpw_eq( $n[1], RPW_Extractor::normalize_number( $n[0] ), 'number ' . $n[0] );
 }
 rpw_eq( 1299.0, RPW_Extractor::normalize_number( '1299.00', true ), 'machine form 1299.00' );
+
+// Variant hints are cut by characters, not bytes, so a Persian letter is never split (and
+// a 52-letter hint mixing Persian and Latin is kept whole).
+$rpw_hint = str_repeat( 'مشکی', 13 );
+rpw_eq( $rpw_hint, RPW_Extractor::limit_chars( $rpw_hint, 100 ), '52 Persian letters kept whole' );
+rpw_eq( 100, preg_match_all( '/./su', RPW_Extractor::limit_chars( str_repeat( 'ب', 101 ), 100 ) ), '101 Persian letters cut to 100 letters' );
+rpw_eq( 1, preg_match( '//u', RPW_Extractor::limit_chars( 'ab' . str_repeat( 'سفید', 40 ), 100 ) ), 'cut text is still valid UTF-8' );
+rpw_eq( 'abc', RPW_Extractor::limit_chars( 'abc', 100 ), 'short text unchanged' );
 rpw_eq( 1.299, RPW_Extractor::normalize_number( '1.299', true ), 'machine form 1.299 stays decimal' );
 
 // Page fixtures.

@@ -749,6 +749,7 @@ try {
 	$new_url    = 'https://new-site.rpw-test.invalid/x';
 	$_POST      = array(
 		'rpw_nonce'    => wp_create_nonce( 'rpw_save_links' ),
+		'rpw_rows_end' => '1',
 		'rpw_url'      => array( $base . 'dns', $new_url ),
 		'rpw_label'    => array( 'Kept', '' ),
 		'rpw_factor'   => array( '1', '1' ),
@@ -826,6 +827,7 @@ try {
 	wp_set_current_user( (int) $admin_ids[0] );
 	$form = array(
 		'rpw_nonce'    => wp_create_nonce( 'rpw_save_links' ),
+		'rpw_rows_end' => '1',
 		'rpw_url'      => array( $base . 'fx' ),
 		'rpw_label'    => array( '' ),
 		'rpw_factor'   => array( '1' ),
@@ -897,6 +899,7 @@ try {
 	RPW_Jobs::clear( $p20 );
 	$_POST = array(
 		'rpw_nonce'    => wp_create_nonce( 'rpw_save_links' ),
+		'rpw_rows_end' => '1',
 		'rpw_url'      => array( $base . 'mode' ),
 		'rpw_label'    => array( '' ),
 		'rpw_factor'   => array( '1' ),
@@ -908,6 +911,24 @@ try {
 	$_POST = array();
 	wp_set_current_user( $prev_user );
 	rpw_eq( array( 'ABC', 'id' ), array( RPW_Settings::links( $p20 )[0]['match'], RPW_Settings::links( $p20 )[0]['mode'] ), 'the exact-code mode is saved' );
+
+	// A save cut short before the link rows (or before their end marker) changes nothing:
+	// it must not be read as "every link removed", which would delete the history.
+	RPW_DB::add( $p20, $base . 'mode', array( 'status' => 'ok', 'price' => 90.0, 'raw_price' => 90.0, 'raw_currency' => $shop, 'currency' => $shop ) );
+	$rows20 = count( RPW_DB::history( $p20, $base . 'mode', 1000 ) );
+	wp_set_current_user( (int) $admin_ids[0] );
+	foreach ( array(
+		'no link rows'      => array( 'rpw_nonce' => wp_create_nonce( 'rpw_save_links' ) ),
+		'no end marker'     => array( 'rpw_nonce' => wp_create_nonce( 'rpw_save_links' ), 'rpw_url' => array( '' ), 'rpw_label' => array( '' ) ),
+		'rows but no end'   => array( 'rpw_nonce' => wp_create_nonce( 'rpw_save_links' ), 'rpw_url' => array( $base . 'other' ) ),
+	) as $what => $form ) {
+		$_POST = $form;
+		RPW_Metabox::save( $p20, get_post( $p20 ) );
+		$_POST = array();
+		rpw_eq( array( $base . 'mode' ), wp_list_pluck( RPW_Settings::links( $p20 ), 'url' ), 'cut-short save (' . $what . ') keeps the link' );
+		rpw_eq( $rows20, count( RPW_DB::history( $p20, $base . 'mode', 1000 ) ), 'cut-short save (' . $what . ') keeps its history' );
+	}
+	wp_set_current_user( $prev_user );
 	rpw_eq( true, RPW_Metabox::reading_changed( array_merge( RPW_Settings::links( $p20 )[0], array( 'mode' => 'words' ) ), RPW_Settings::links( $p20 )[0] ), 'changing only the mode counts as a settings change' );
 	$rpw_pages[ $base . 'mode' ] = '<script type="application/ld+json">{"@type":"Product","name":"P","offers":{"@type":"Offer","sku":"ABC-XL","price":"90","priceCurrency":"' . $shop . '"}}</script>';
 	RPW_Jobs::clear( $p20 );

@@ -801,6 +801,22 @@ class RPW_Extractor {
 	}
 
 	/**
+	 * Cut text to at most $max characters (not bytes), so a Persian or Arabic letter is
+	 * never split in half. Matches the browser's maxlength on the same field.
+	 *
+	 * @param string $text Text.
+	 * @param int    $max  Most characters to keep.
+	 * @return string
+	 */
+	public static function limit_chars( $text, $max ) {
+		$text = (string) $text;
+		if ( function_exists( 'mb_substr' ) ) {
+			return mb_substr( $text, 0, (int) $max, 'UTF-8' );
+		}
+		return preg_match( '/^.{0,' . (int) $max . '}/su', $text, $m ) ? $m[0] : substr( $text, 0, (int) $max );
+	}
+
+	/**
 	 * Turn a price string into a number.
 	 *
 	 * Understands Persian/Arabic digits, Persian separators (٬ ٫), currency words,

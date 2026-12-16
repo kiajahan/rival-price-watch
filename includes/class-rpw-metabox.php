@@ -65,6 +65,8 @@ class RPW_Metabox {
 				?>
 			</tbody>
 		</table>
+		<?php // Sent after every row: save() only changes links when it arrives (see there). ?>
+		<input type="hidden" name="rpw_rows_end" value="1">
 		</div>
 		<?php
 		// Column help (#7): shown on demand under the table, so it works with the keyboard,
@@ -390,6 +392,13 @@ class RPW_Metabox {
 		if ( ! current_user_can( 'edit_post', $post_id ) || ! current_user_can( 'manage_woocommerce' ) ) {
 			return;
 		}
+		// The box always sends at least one link row and then the end marker. If either is
+		// missing, the form was cut short (for example by the server's max_input_vars on a very
+		// large product form). Change nothing then: reading it as "all links removed" would
+		// delete every link's price history and queued checks.
+		if ( ! isset( $_POST['rpw_url'], $_POST['rpw_rows_end'] ) ) {
+			return;
+		}
 
 		$urls    = isset( $_POST['rpw_url'] ) ? (array) wp_unslash( $_POST['rpw_url'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized below.
 		$labels  = isset( $_POST['rpw_label'] ) ? (array) wp_unslash( $_POST['rpw_label'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
@@ -436,7 +445,7 @@ class RPW_Metabox {
 				'label'    => isset( $labels[ $i ] ) ? sanitize_text_field( (string) $labels[ $i ] ) : '',
 				'factor'   => $factor > 0 ? $factor : 1.0,
 				'currency' => isset( $valid[ $cur ] ) ? $cur : '',
-				'match'    => isset( $matches[ $i ] ) ? substr( sanitize_text_field( (string) $matches[ $i ] ), 0, 100 ) : '',
+				'match'    => isset( $matches[ $i ] ) ? RPW_Extractor::limit_chars( sanitize_text_field( (string) $matches[ $i ] ), 100 ) : '',
 				'mode'     => isset( $modes[ $i ] ) && 'id' === $modes[ $i ] ? 'id' : 'words',
 			);
 			if ( count( $links ) >= self::MAX_LINKS ) {

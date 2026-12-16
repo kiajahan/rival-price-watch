@@ -318,9 +318,11 @@ class RPW_Currency {
 		if ( is_int( $raw ) || is_float( $raw ) ) {
 			return (float) $raw;
 		}
-		$s = trim( (string) $raw );
+		// The Persian/Arabic decimal mark (U+066B) and thousands mark (U+066C) are read first, so
+		// "۱٫۱۰۵" is 1.105 like "1.105", and "۱۰۵٬۰۰۰" stays 105000.
+		$s = strtr( trim( (string) $raw ), array( "\u{066B}" => '.', "\u{066C}" => ',' ) );
 		// A single dot with no comma is always a decimal point here ("1.105" is 1.105, not 1105).
-		$single_dot = 1 === substr_count( $s, '.' ) && false === strpos( $s, ',' ) && false === strpos( $s, '٬' );
+		$single_dot = 1 === substr_count( $s, '.' ) && false === strpos( $s, ',' );
 		return RPW_Extractor::normalize_number( $s, $single_dot );
 	}
 
