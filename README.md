@@ -5,23 +5,33 @@ Track competitor prices for your WooCommerce products. Paste the link of the sam
 - **Reads prices automatically** from the product data shops publish for Google (schema.org JSON-LD, Open Graph, microdata), so most WooCommerce, Shopify and modern stores work without setup.
 - **Markets by currency.** Rivals are grouped by the currency they sell in (USD, EUR, GBP, IRT, …) and compared in that currency. Set your own price per market, or let the plugin convert your shop price with your exchange rates (marked ≈).
 - **45 currencies**, with Iranian rial ⇄ toman handled automatically, and a fix for Iranian shops that label toman prices as IRR in their data.
-- **Difference as % and amount**, overview of all products (most undercut first), price-history chart, email alerts grouped by currency.
+- **Difference as % and amount**, overview of all products (largest percentage difference first), price-history chart, email alerts grouped by currency.
 - **Right product, right version.** When a competitor page lists several versions, match the one you sell by SKU, barcode or words ("256GB black"). A **Test** button shows exactly what was read from a page.
+- **Several versions on one page.** Add a row per version (for example red and blue) at the same link; each keeps its own history and alerts. On variable products each one is compared with the matching WooCommerce variation, picked by SKU/barcode or chosen in **Your variation**. A version without a clear local match is never compared.
+- **Only offers you can buy now.** Preorders, presales and back-orders are not compared or alerted. Optionally require the rival to confirm stock.
 - **Reliable background checks and alerts.** Checks run as a durable job queue with retries; an alert email that fails to send is kept and retried, never silently dropped.
 - **Polite by design:** identifies itself, pauses between requests, never tries to get around blocks or CAPTCHAs.
 - **Self-check of your own shop.** Reads your own product pages the way search engines and price-comparison sites do, and lists products with missing or wrong product data: no price, wrong currency, toman labelled as rial, a price that differs from WooCommerce, the product published twice with different prices, stock mismatch, broken JSON-LD, missing SKU/barcode.
-- **Persian (fa_IR) translation** and right-to-left layout included.
+- **Translations:** Persian (fa_IR), Arabic (ar) and Turkish (tr_TR), with right-to-left layout for Persian and Arabic.
 - Only administrators and shop managers see it; nothing is added to the shop front end.
 
 ## Screenshots
 
-**WooCommerce → Rival Prices:** every product with your price, the cheapest rival and the difference, most undercut first.
+**WooCommerce → Rival Prices:** every product with your price, the best rival offer and the difference, largest percentage difference first.
 
 ![Overview of all products with the cheapest rival and the price difference](docs/screenshots/overview.png)
 
-**Product edit screen:** paste competitor links, test what is read from each page, and compare prices market by market.
+**Product edit screen:** paste competitor links, test what is read from each page, and compare prices market by market. Under each price you see where it was read from.
 
 <img src="docs/screenshots/product-box.png" alt="Rival prices box on the product edit screen, with competitor links and prices grouped by currency" width="600">
+
+**Settings:** how often to check, availability, email alerts, the pause between requests, history length and your exchange rates.
+
+![Settings tab with check frequency, availability, email alerts and exchange rates](docs/screenshots/settings.png)
+
+**Self-check:** reads your own product pages and lists missing or wrong product data, such as a published price that differs from WooCommerce.
+
+![Self-check tab listing a product whose published price differs from WooCommerce](docs/screenshots/self-check.png)
 
 ## Install
 
@@ -31,8 +41,8 @@ Download the latest release zip (or the plugin from wordpress.org once published
 
 ```
 includes/      plugin code (price extractor, currency conversion, checker, admin screens, product box)
-languages/     translation template and Persian translation
-tests/         plain-PHP tests (extractor, currency, link identity) and tests/integration (runs inside WordPress)
+languages/     translation template and translations (Persian, Arabic, Turkish)
+tests/         plain-PHP tests (extractor, currency, link identity, self-check) and tests/integration (runs inside WordPress)
 tools/         build_translations.py — rebuilds .pot/.po/.mo/.l10n.php from the source strings
 ```
 
@@ -45,7 +55,7 @@ php tests/test-url-hash.php
 php tests/test-selfcheck.php
 ```
 
-Run the integration tests (queue, retries, alert emails, upgrade from 0.1.0) inside a **local test site** with WooCommerce and this plugin active. They create and delete test products; competitor pages and email are faked, so nothing leaves the site:
+Run the integration tests (queue, retries, alert emails, upgrades, several watches per link, variations) inside a **local test site** with WooCommerce and this plugin active. They create and delete test products; competitor pages and email are faked, so nothing leaves the site:
 
 ```
 php tests/integration/run.php /path/to/wordpress/wp-load.php

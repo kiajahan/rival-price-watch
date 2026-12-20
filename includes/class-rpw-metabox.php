@@ -156,8 +156,13 @@ class RPW_Metabox {
 							echo '<span class="rpw-muted">' . esc_html__( 'not checked yet', 'rival-price-watch' ) . '</span>';
 						} elseif ( in_array( $last->status, array( 'ok', 'norate' ), true ) && ( null !== $last->raw_price || null !== $last->price ) ) {
 							$native = (float) RPW_Checker::price_in_market( $last, $cur );
-							echo '<span title="' . esc_attr( 'ok' === $last->status ? $last->message : '' ) . '">' . wp_kses_post( RPW_Checker::money( $native, $cur ) ) . '</span>';
+							echo '<span>' . wp_kses_post( RPW_Checker::money( $native, $cur ) ) . '</span>';
 							RPW_Admin::stock_note( $last->in_stock );
+							// Where the price was read from, as visible text (#8): a title="" tooltip
+							// cannot be reached on touch screens, by keyboard or by screen readers.
+							if ( 'ok' === $last->status && '' !== trim( (string) $last->message ) ) {
+								echo '<small class="rpw-muted rpw-read-detail">' . esc_html( $last->message ) . '</small>';
+							}
 							if ( 'set' !== $m['own_source'] && 'norate' === $last->status && null === RPW_Checker::current_price( $last ) ) {
 								RPW_Admin::error_detail( $last );
 							}
