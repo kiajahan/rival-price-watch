@@ -10,7 +10,8 @@
 .rpw-good { background: #edfaef; color: #007017; }
 .rpw-even { background: #f0f0f1; color: #3c434a; }
 .rpw-muted { color: #646970; }
-.rpw-error { color: #b32d2e; cursor: help; border-block-end: 1px dotted currentColor; }
+.rpw-error { color: #b32d2e; }
+.rpw-error-detail { display: block; font-size: 12px; overflow-wrap: anywhere; }
 /* The link columns size to their content, so long translated labels are not cut off. On a
    narrow screen the table scrolls sideways instead of squeezing a column to nothing. */
 #rpw-links .rpw-links-wrap { overflow-x: auto; }
@@ -74,3 +75,5 @@
 .rpw-sc-issues .rpw-sc-info { color: #50575e; }
 .rpw-sc-filter { float: none; margin: 0 0 8px; }
 .rpw-selfcheck .button[hidden] { display: none; }
+#rpw-links .rpw-variation { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin-block-start: 4px; font-size: 12px; }
+#rpw-links .rpw-variation select { max-inline-size: 22em; min-width: 0; flex: 1 1 12em; }

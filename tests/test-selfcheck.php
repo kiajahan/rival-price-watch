@@ -264,9 +264,12 @@ $group['hasVariant'][1]['offers']['price'] = '45.00';
 $a = RPW_Selfcheck::analyze( rpw_page( array( $group ) ), $var );
 rpw_eq( 'duplicate', rpw_codes( $a ), 'a variant with a price outside the range is reported' );
 
-// 22. Back-order is "in stock" for WooCommerce too.
-$a = RPW_Selfcheck::analyze( rpw_page( array( rpw_product( array_merge( $ok_offer, array( 'availability' => 'https://schema.org/BackOrder' ) ) ) ) ), $usd );
-rpw_eq( '', rpw_codes( $a ), 'BackOrder matches an in-stock (backorder) product' );
+// 22. Since 0.5.0 a back-order is not an immediate offer: only "instock" counts as in stock.
+$backorder = rpw_page( array( rpw_product( array_merge( $ok_offer, array( 'availability' => 'https://schema.org/BackOrder' ) ) ) ) );
+$a = RPW_Selfcheck::analyze( $backorder, array_merge( $usd, array( 'in_stock' => false ) ) );
+rpw_eq( '', rpw_codes( $a ), 'BackOrder matches a product on back-order in the shop' );
+$a = RPW_Selfcheck::analyze( $backorder, $usd );
+rpw_eq( 'stock_mismatch', rpw_codes( $a ), 'BackOrder on the page of an in-stock product is a mismatch' );
 
 // 23. Messages.
 rpw_eq( true, false !== strpos( RPW_Selfcheck::message( array( 'http', 'error', array( 403 ) ) ), 'firewall' ), 'HTTP 403 points to a firewall' );

@@ -387,9 +387,8 @@ class RPW_Currency {
 				$per_usd[ strtoupper( $code ) ] = (float) $value;
 			}
 		}
-		if ( isset( $per_usd['IRR'] ) ) {
-			$per_usd['IRT'] = $per_usd['IRR'] / 10;
-		}
+		// Do not synthesize IRT here. convert() already falls back to IRR
+		// when there is no explicit toman rate, and a manual one must survive.
 		$shop = self::shop();
 		if ( ! self::can_fetch() ) {
 			return new WP_Error( 'rpw_rates', __( 'Automatic rates are official rates, which are far from the free-market rate for the rial and toman. Enter your rates by hand.', 'rival-price-watch' ) );

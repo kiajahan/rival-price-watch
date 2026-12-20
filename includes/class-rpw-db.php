@@ -60,10 +60,14 @@ class RPW_DB {
 
 		$from = (string) get_option( 'rpw_db_version', '' );
 		if ( '' !== $from && version_compare( $from, '3', '<' ) ) {
-			self::upgrade_to_3();
+			if ( false === self::upgrade_to_3() ) {
+				return;
+			}
 		}
 		if ( '' !== $from && version_compare( $from, '4', '<' ) ) {
-			self::upgrade_to_4();
+			if ( ! self::upgrade_to_4() ) {
+				return;
+			}
 		}
 		update_option( 'rpw_db_version', self::DB_VERSION, false );
 	}
@@ -88,6 +92,9 @@ class RPW_DB {
 		// 1. Re-key history rows whose URL has capital letters in the path or query.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$metas = $wpdb->get_results( $wpdb->prepare( "SELECT post_id, meta_value FROM {$wpdb->postmeta} WHERE meta_key = %s", '_rpw_links' ) );
+		if ( ! empty( $wpdb->last_error ) ) {
+			return false;
+		}
 		foreach ( (array) $metas as $meta ) {
 			$links = maybe_unserialize( $meta->meta_value );
 			foreach ( is_array( $links ) ? $links : array() as $link ) {
@@ -98,7 +105,9 @@ class RPW_DB {
 				$new = self::hash( $link['url'] );
 				if ( $old !== $new ) {
 					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-					$wpdb->query( $wpdb->prepare( "UPDATE %i SET link_hash = %s WHERE product_id = %d AND link_hash = %s AND url = %s", $table, $new, (int) $meta->post_id, $old, esc_url_raw( $link['url'] ) ) );
+					if ( false === $wpdb->query( $wpdb->prepare( "UPDATE %i SET link_hash = %s WHERE product_id = %d AND link_hash = %s AND url = %s", $table, $new, (int) $meta->post_id, $old, esc_url_raw( $link['url'] ) ) ) ) {
+						return false;
+					}
 				}
 			}
 		}
@@ -115,7 +124,10 @@ class RPW_DB {
 				$jobs[] = array( (int) $item[0], self::hash( $links[ (int) $item[1] ]['url'] ) );
 			}
 		}
-		RPW_Jobs::enqueue_many( $jobs );
+		if ( false === RPW_Jobs::enqueue_many( $jobs ) ) {
+			// Leave the old queue and version intact. Replaying a chunk is safe under the unique key.
+			return false;
+		}
 		delete_option( 'rpw_queue' );
 		delete_transient( 'rpw_lock' );
 
@@ -133,6 +145,7 @@ class RPW_DB {
 			RPW_Checker::collect_alert( $pid );
 		}
 		delete_option( 'rpw_pending_alerts' );
+		return true;
 	}
 
 	/**
@@ -144,6 +157,9 @@ class RPW_DB {
 		$table = self::table();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$metas = $wpdb->get_results( $wpdb->prepare( "SELECT post_id, meta_value FROM {$wpdb->postmeta} WHERE meta_key = %s", '_rpw_links' ) );
+		if ( ! empty( $wpdb->last_error ) ) {
+			return false;
+		}
 		foreach ( (array) $metas as $meta ) {
 			$pid   = (int) $meta->post_id;
 			$links = maybe_unserialize( $meta->meta_value );
@@ -157,15 +173,42 @@ class RPW_DB {
 					continue;
 				}
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-				$wpdb->query( $wpdb->prepare( 'UPDATE %i SET link_hash = %s WHERE product_id = %d AND link_hash = %s', $table, $new, $pid, $old ) );
+				if ( false === $wpdb->query( $wpdb->prepare( 'UPDATE %i SET link_hash = %s WHERE product_id = %d AND link_hash = %s', $table, $new, $pid, $old ) ) ) {
+					return false;
+				}
 				// A queued check under the old identity would no longer find its link: queue it again under the new one.
-				if ( RPW_Jobs::ids( $pid, $old ) ) {
+				$queued = RPW_Jobs::ids( $pid, $old );
+				if ( ! empty( $wpdb->last_error ) ) {
+					return false;
+				}
+				if ( $queued ) {
+					// A duplicate job is fine. A failed insert must leave the old job for retry.
+					if ( false === RPW_Jobs::enqueue_many( array( array( $pid, $new ) ) ) ) {
+						return false;
+					}
 					RPW_Jobs::clear( $pid, $old );
-					RPW_Jobs::enqueue( $pid, $new );
+					if ( ! empty( $wpdb->last_error ) ) {
+						return false;
+					}
 				}
 			}
 		}
 		self::flush();
+		return true;
+	}
+
+	/**
+	 * Original watches keep their URL hash, including existing history and jobs.
+	 * Additional watches of the same URL have a persistent, server-assigned ID.
+	 *
+	 * @param array|string $link Saved watch, or a URL from a legacy caller.
+	 * @return string
+	 */
+	public static function watch_hash( $link ) {
+		if ( ! is_array( $link ) ) {
+			return self::hash( $link );
+		}
+		return ! empty( $link['watch_id'] ) ? $link['watch_id'] : self::hash( $link['url'] );
 	}
 
 	/**
@@ -230,7 +273,7 @@ class RPW_DB {
 	 * Save one check result.
 	 *
 	 * @param int    $product_id Product ID.
-	 * @param string $url        Competitor URL.
+	 * @param string|array $url Competitor URL or watch.
 	 * @param array  $row        price, currency, in_stock, status, message.
 	 * @return bool True when the row was written.
 	 */
@@ -248,7 +291,7 @@ class RPW_DB {
 	 * statement, so a settings save cannot land between them.
 	 *
 	 * @param int    $product_id Product ID.
-	 * @param string $url        Competitor URL.
+	 * @param string|array $url Competitor URL or watch.
 	 * @param array  $row        Result.
 	 * @param int    $since_id   Newest row id of the link when the check started (see last_id()).
 	 * @return bool|null True when saved, false when the write failed, null when skipped
@@ -274,7 +317,7 @@ class RPW_DB {
 		$sql = 'INSERT INTO %i (' . implode( ', ', array_keys( $cols ) ) . ') SELECT ' . implode( ', ', $places )
 			. ' FROM (SELECT 1 AS one) AS rpw_one WHERE NOT EXISTS ( SELECT 1 FROM %i WHERE product_id = %d AND link_hash = %s AND id > %d AND status = %s )';
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- column names are fixed above, every value is a placeholder; a write is never cached.
-		$written = $wpdb->query( $wpdb->prepare( $sql, array_merge( array( $table ), $values, array( $table, (int) $product_id, self::hash( $url ), (int) $since_id, 'changed' ) ) ) );
+		$written = $wpdb->query( $wpdb->prepare( $sql, array_merge( array( $table ), $values, array( $table, (int) $product_id, self::watch_hash( $url ), (int) $since_id, 'changed' ) ) ) );
 		unset( self::$latest[ (int) $product_id ] );
 		if ( false === $written ) {
 			return false;
@@ -299,15 +342,15 @@ class RPW_DB {
 	 * Column values of a result row.
 	 *
 	 * @param int    $product_id Product ID.
-	 * @param string $url        Competitor URL.
+	 * @param string|array $url Competitor URL or watch.
 	 * @param array  $row        Result.
 	 * @return array<string, mixed>
 	 */
 	private static function columns( $product_id, $url, array $row ) {
 		return array(
 			'product_id'   => (int) $product_id,
-			'link_hash'    => self::hash( $url ),
-			'url'          => esc_url_raw( $url ),
+			'link_hash'    => self::watch_hash( $url ),
+			'url'          => esc_url_raw( is_array( $url ) ? $url['url'] : $url ),
 			'price'        => isset( $row['price'] ) ? (float) $row['price'] : null,
 			'currency'     => isset( $row['currency'] ) ? substr( (string) $row['currency'], 0, 10 ) : null,
 			'raw_price'    => isset( $row['raw_price'] ) ? (float) $row['raw_price'] : null,
@@ -385,7 +428,7 @@ class RPW_DB {
 	 * Last successful prices of one link, newest first.
 	 *
 	 * @param int    $product_id Product ID.
-	 * @param string $url        URL.
+	 * @param string|array $url Competitor URL or watch.
 	 * @param int    $limit      How many.
 	 * @return array<object>
 	 */
@@ -393,7 +436,7 @@ class RPW_DB {
 		global $wpdb;
 		$table = self::table();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return (array) $wpdb->get_results( $wpdb->prepare( "SELECT price, in_stock, checked_at FROM %i WHERE product_id = %d AND link_hash = %s AND status = 'ok' AND ( currency = %s OR currency IS NULL ) ORDER BY id DESC LIMIT %d", $table, $product_id, self::hash( $url ), RPW_Currency::shop(), $limit ) );
+		return (array) $wpdb->get_results( $wpdb->prepare( "SELECT price, in_stock, checked_at FROM %i WHERE product_id = %d AND link_hash = %s AND status = 'ok' AND ( currency = %s OR currency IS NULL ) ORDER BY id DESC LIMIT %d", $table, $product_id, self::watch_hash( $url ), RPW_Currency::shop(), $limit ) );
 	}
 
 	/**

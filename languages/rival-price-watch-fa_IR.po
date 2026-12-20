@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Rival Price Watch 0.4.0\n"
+"Project-Id-Version: Rival Price Watch 0.5.0\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -71,8 +71,8 @@ msgstr "در صفحه نوشته نشده"
 msgid "in stock"
 msgstr "موجود"
 
-msgid "out of stock"
-msgstr "ناموجود"
+msgid "unavailable now"
+msgstr "فعلاً موجود نیست"
 
 #, php-format
 msgid "Stock: %s"
@@ -87,8 +87,8 @@ msgid "Read from: %s"
 msgstr "خوانده‌شده از: %s"
 
 #, php-format
-msgid "This page lists %d offers or versions. The cheapest one in stock of the first product was used. Fill in \"Variant\" to pick the right one."
-msgstr "این صفحه %d پیشنهاد یا مدل دارد. ارزان‌ترین مدل موجودِ اولین محصول انتخاب شد. برای انتخاب مدل درست، خانه «مدل» را پر کنید."
+msgid "This page lists %d offers or versions. Check the selected offer or fill in \"Variant\" to choose one."
+msgstr "این صفحه %d پیشنهاد یا مدل دارد. پیشنهاد انتخاب‌شده را بررسی کنید یا برای انتخاب مدل، خانه «مدل» را پر کنید."
 
 msgid "This page does not describe its versions in a way that can be read, so the variant text could not be checked."
 msgstr "این صفحه مدل‌هایش را به شکلی که قابل خواندن باشد معرفی نکرده، پس متن «مدل» بررسی نشد."
@@ -135,8 +135,8 @@ msgstr "بررسی همه، همین حالا"
 msgid "Market"
 msgstr "بازار"
 
-msgid "All markets (converted to shop currency)"
-msgstr "همه بازارها (تبدیل به واحد پول فروشگاه)"
+msgid "All markets (largest percentage discount first)"
+msgstr "همه بازارها (بیشترین درصد کاهش قیمت در ابتدا)"
 
 msgid "Show all products"
 msgstr "نمایش همه محصولات"
@@ -156,8 +156,8 @@ msgstr "محصول"
 msgid "Your price"
 msgstr "قیمت شما"
 
-msgid "Cheapest rival"
-msgstr "ارزان‌ترین رقیب"
+msgid "Best rival offer"
+msgstr "بهترین پیشنهاد رقیب"
 
 msgid "Difference"
 msgstr "اختلاف"
@@ -167,6 +167,16 @@ msgstr "همه رقبا"
 
 msgid "Last checked"
 msgstr "آخرین بررسی"
+
+msgid "Actions"
+msgstr "عملیات"
+
+#, php-format
+msgid "Check now: %s"
+msgstr "بررسی فوری: %s"
+
+msgid "(opens in a new tab)"
+msgstr "(در زبانه‌ای جدید باز می‌شود)"
 
 msgid "Never"
 msgstr "هرگز"
@@ -179,8 +189,8 @@ msgid "Rival %s%% cheaper"
 msgstr "رقیب %s٪ ارزان‌تر"
 
 #, php-format
-msgid "You are %s%% cheaper"
-msgstr "شما %s٪ ارزان‌ترید"
+msgid "Rival %s%% more expensive"
+msgstr "رقیب %s٪ گران‌تر"
 
 msgid "Same price"
 msgstr "قیمت برابر"
@@ -190,6 +200,12 @@ msgstr "هنوز بررسی نشده"
 
 msgid "needs an exchange rate"
 msgstr "نرخ تبدیل لازم است"
+
+msgid "Choose a matching variation to compare prices."
+msgstr "برای مقایسه قیمت‌ها، متغیر متناظر محصول را انتخاب کنید."
+
+msgid "stock unknown"
+msgstr "موجودی نامشخص"
 
 msgid "no price found"
 msgstr "قیمتی پیدا نشد"
@@ -221,6 +237,12 @@ msgstr "بررسی قیمت‌ها"
 
 msgid "Uses WP-Cron, which runs when someone visits your site. On quiet sites, set up a real server cron job for exact timing."
 msgstr "از WP-Cron استفاده می‌شود که با بازدید از سایت اجرا می‌شود. اگر سایت بازدید کمی دارد، برای زمان‌بندی دقیق یک کران‌جاب واقعی روی سرور تنظیم کنید."
+
+msgid "Availability"
+msgstr "موجودی"
+
+msgid "Compare and alert only when the rival confirms the item is in stock."
+msgstr "فقط وقتی رقیب موجود بودن کالا را تأیید می‌کند قیمت‌ها را مقایسه کن و هشدار بده."
 
 msgid "Email alerts"
 msgstr "هشدار ایمیلی"
@@ -541,6 +563,15 @@ msgstr "تنظیمات این لینک تغییر کرد. قیمت در بررس
 msgid "Help: %s"
 msgstr "راهنما: %s"
 
+msgid "Your variation"
+msgstr "متغیر محصول شما"
+
+msgid "Auto-match SKU or barcode"
+msgstr "تطبیق خودکار شناسه کالا یا بارکد"
+
+msgid "Unavailable"
+msgstr "غیرقابل دسترس"
+
 msgid "Match the variant by"
 msgstr "روش تطبیق نسخه"
 
@@ -559,8 +590,8 @@ msgstr "آزمایش"
 msgid "Price history"
 msgstr "تاریخچه قیمت"
 
-msgid "Rival Price Watch: these competitor links were not added, because the address is not a valid public web address or its site could not be found right now. Check the address and save again:"
-msgstr "Rival Price Watch: این لینک‌های رقیب اضافه نشدند، چون نشانی وب عمومی معتبری نیستند یا سایتشان الان پیدا نشد. نشانی را بررسی کنید و دوباره ذخیره کنید:"
+msgid "Check the public URLs and your selected variations. Use a different variant hint for each watch of the same URL."
+msgstr "نشانی‌های عمومی و متغیرهای انتخابی را بررسی کنید. برای هر بار ردیابی یک نشانی، مدل متفاوتی وارد کنید."
 
 #, php-format
 msgid "The page could not be read: %s. If this keeps happening, open Tools → Site Health: your server may not be able to reach its own address (the \"loopback request\" test)."
@@ -573,6 +604,9 @@ msgstr "صفحه با کد HTTP %d پاسخ داد. شاید دیوار آتش �
 #, php-format
 msgid "The page answered with HTTP %d, so visitors and search engines may not see it either."
 msgstr "صفحه با کد HTTP %d پاسخ داد، پس شاید بازدیدکنندگان و موتورهای جستجو هم آن را نبینند."
+
+msgid "Both the product name and SKU differ from WooCommerce. Verify the product before comparing prices."
+msgstr "نام و شناسه محصول هر دو با ووکامرس متفاوت‌اند. پیش از مقایسه قیمت‌ها، محصول را بررسی کنید."
 
 msgid "No product data found on the page. Search engines and price-comparison sites cannot read the price. A maintenance or \"coming soon\" page, or a theme that removes WooCommerce's product data, can cause this."
 msgstr "داده محصول در صفحه پیدا نشد. موتورهای جستجو و سایت‌های مقایسه قیمت نمی‌توانند قیمت را بخوانند. صفحه «در دست تعمیر» یا «به‌زودی»، یا قالبی که داده محصول ووکامرس را حذف می‌کند، می‌تواند علت این باشد."

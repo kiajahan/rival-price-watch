@@ -44,6 +44,7 @@
 	function run( ids ) {
 		var i = 0;
 		var bad = 0;
+		var incomplete = false;
 		function next() {
 			if ( stopped ) {
 				busy( false );
@@ -51,11 +52,16 @@
 				return;
 			}
 			if ( i >= ids.length ) {
+				if ( incomplete ) {
+					busy( false );
+					say( cfg.failed );
+					return;
+				}
 				say( cfg.done );
 				window.location.reload();
 				return;
 			}
-			var last = i === ids.length - 1;
+			var last = ! incomplete && i === ids.length - 1;
 			post( { action: 'rpw_selfcheck_one', product: ids[ i ], last: last ? '1' : '' } )
 				.then( function ( d ) {
 					if ( 'error' === d.status || 'warn' === d.status ) {
@@ -63,6 +69,7 @@
 					}
 				} )
 				.catch( function () {
+					incomplete = true;
 					bad++;
 				} )
 				.then( function () {

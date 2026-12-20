@@ -1115,6 +1115,174 @@ try {
 	rpw_eq( 1, count( RPW_Jobs::ids( $p6, RPW_DB::hash( $port_url ) ) ), 'the queued check moved to the new identity' );
 	rpw_eq( 0, count( RPW_Jobs::ids( $p6, RPW_DB::v3_hash( $port_url ) ) ), 'no queued check is left under the old identity' );
 	rpw_eq( 0, count( RPW_Jobs::ids( $p6, RPW_DB::hash( $plain_url ) ) ), 'the upgrade queues nothing that was not queued' );
+	// ------------------------------------------------------------ 0.5.0: several watches of one URL.
+	echo "\n# 0.5.0: several watches of one URL, local variations, back-orders\n";
+	$two_offers = static function ( $red, $blue, $avail = 'InStock' ) use ( $shop ) {
+		$offer = static function ( $sku, $name, $price ) use ( $shop, $avail ) {
+			return array(
+				'@type'         => 'Offer',
+				'sku'           => $sku,
+				'name'          => $name,
+				'price'         => (string) $price,
+				'priceCurrency' => $shop,
+				'availability'  => 'https://schema.org/' . $avail,
+			);
+		};
+		return '<html><head><script type="application/ld+json">' . wp_json_encode(
+			array(
+				'@type'  => 'Product',
+				'name'   => 'Test shirt',
+				'offers' => array( $offer( 'R1', 'Test shirt Red', $red ), $offer( 'B1', 'Test shirt Blue', $blue ) ),
+			)
+		) . '</script></head><body></body></html>';
+	};
+	$admin_ids = get_users( array( 'role' => 'administrator', 'number' => 1, 'fields' => 'ID' ) );
+	$prev_user = get_current_user_id();
+	wp_set_current_user( (int) $admin_ids[0] );
+	$save_rows = static function ( $pid, array $rows ) {
+		$_POST = array(
+			'rpw_nonce'     => wp_create_nonce( 'rpw_save_links' ),
+			'rpw_rows_end'  => '1',
+			'rpw_url'       => wp_list_pluck( $rows, 'url' ),
+			'rpw_label'     => array_fill( 0, count( $rows ), '' ),
+			'rpw_factor'    => array_fill( 0, count( $rows ), '1' ),
+			'rpw_match'     => wp_list_pluck( $rows, 'match' ),
+			'rpw_mode'      => array_map( static function ( $r ) { return $r['mode'] ?? 'words'; }, $rows ),
+			'rpw_currency'  => array_fill( 0, count( $rows ), '' ),
+			'rpw_watch'     => wp_list_pluck( $rows, 'watch' ),
+			'rpw_variation' => array_map( static function ( $r ) { return (string) ( $r['variation'] ?? 0 ); }, $rows ),
+		);
+		delete_transient( 'rpw_rejected_' . get_current_user_id() );
+		RPW_Metabox::save( $pid, get_post( $pid ) );
+		$_POST = array();
+	};
+
+	$mu        = $base . 'shirt';
+	$hmu       = RPW_DB::hash( $mu );
+	$p30       = rpw_product( 100, array( $mu ) );
+	$created[] = $p30;
+	$rpw_pages[ $mu ] = rpw_page( 95, $shop );
+	RPW_Checker::check_product( $p30 );
+	$rpw_pages[ $mu ] = $two_offers( 90, 80 );
+	$save_rows(
+		$p30,
+		array(
+			array( 'url' => $mu, 'match' => 'red', 'watch' => $hmu ),
+			array( 'url' => $mu, 'match' => 'blue', 'watch' => '' ),
+		)
+	);
+	$l30 = RPW_Settings::links( $p30 );
+	rpw_eq( 2, count( $l30 ), 'two watches of the same URL are saved' );
+	rpw_eq( '', $l30[0]['watch_id'] ?? null, 'the original watch keeps the URL identity' );
+	$w30 = $l30[1]['watch_id'] ?? '';
+	rpw_eq( 1, preg_match( '/^[a-f0-9]{32}$/D', $w30 ), 'the second watch gets its own ID' );
+	rpw_eq( '95', (string) ( RPW_DB::history( $p30, $l30[0] )[0]->price ?? '' ), 'the original watch keeps its history' );
+	rpw_eq( 'changed', RPW_DB::latest_for_product( $p30 )[ $hmu ]->status ?? null, 'and its new hint is recorded as a settings change' );
+
+	RPW_Checker::check_product( $p30 );
+	$latest30 = RPW_DB::latest_for_product( $p30 );
+	rpw_eq( '90', (string) ( $latest30[ $hmu ]->price ?? '' ), 'the red watch reads the red offer' );
+	rpw_eq( '80', (string) ( $latest30[ $w30 ]->price ?? '' ), 'the blue watch reads the blue offer' );
+	rpw_eq( 2, count( RPW_Checker::markets( $p30 ) ), 'each watch is its own comparison' );
+	rpw_eq( true, null !== RPW_Checker::link_by_hash( $p30, $w30 ), 'a queued job can find the second watch by its ID' );
+
+	$save_rows(
+		$p30,
+		array(
+			array( 'url' => $mu, 'match' => 'blue', 'watch' => $w30 ),
+			array( 'url' => $mu, 'match' => 'red', 'watch' => $hmu ),
+		)
+	);
+	$l30 = RPW_Settings::links( $p30 );
+	rpw_eq( array( $w30, '' ), wp_list_pluck( $l30, 'watch_id' ), 'reordered rows keep their IDs' );
+	rpw_eq( '80', (string) ( RPW_DB::latest_for_product( $p30 )[ $w30 ]->price ?? '' ), 'and their history' );
+
+	$save_rows(
+		$p30,
+		array(
+			array( 'url' => $mu, 'match' => 'red', 'watch' => $hmu ),
+			array( 'url' => $mu, 'match' => 'Red', 'watch' => $w30 ),
+		)
+	);
+	rpw_eq( array( $w30, '' ), wp_list_pluck( RPW_Settings::links( $p30 ), 'watch_id' ), 'two watches with the same hint on one URL are refused, nothing changes' );
+	rpw_eq( true, (bool) get_transient( 'rpw_rejected_' . get_current_user_id() ), 'and the refusal is reported' );
+
+	$save_rows( $p30, array( array( 'url' => $mu, 'match' => 'red', 'watch' => $hmu ) ) );
+	$latest30 = RPW_DB::latest_for_product( $p30 );
+	rpw_eq( 1, count( RPW_Settings::links( $p30 ) ), 'a removed watch is gone' );
+	rpw_eq( false, isset( $latest30[ $w30 ] ), 'and so is its history' );
+	rpw_eq( true, isset( $latest30[ $hmu ] ), 'the other watch of the URL keeps its history' );
+
+	// A variable product: an exact SKU selects the local variation.
+	$var = new WC_Product_Variable();
+	$var->set_name( 'RPW integration variable ' . wp_generate_password( 6, false ) );
+	$var->set_status( 'private' );
+	$p31       = $var->save();
+	$created[] = $p31;
+	$vids      = array();
+	foreach ( array( array( 'R1-' . $p31, 100 ), array( 'B1-' . $p31, 85 ) ) as $vd ) {
+		$v = new WC_Product_Variation();
+		$v->set_parent_id( $p31 );
+		$v->set_sku( $vd[0] );
+		$v->set_regular_price( (string) $vd[1] );
+		$v->set_status( 'publish' );
+		$vids[]    = $v->save();
+		$created[] = end( $vids );
+	}
+	WC_Product_Variable::sync( $p31 );
+	$mu2 = $base . 'variable';
+	update_post_meta(
+		$p31,
+		'_rpw_links',
+		array(
+			array( 'url' => $mu2, 'label' => '', 'factor' => 1, 'currency' => '', 'match' => 'R1-' . $p31, 'mode' => 'id' ),
+			array( 'url' => $mu2, 'label' => '', 'factor' => 1, 'currency' => '', 'match' => 'nothing-like-it', 'mode' => 'words', 'watch_id' => md5( 'rpw-test-' . $p31 ) ),
+		)
+	);
+	$cl31 = RPW_Settings::comparison_links( $p31 );
+	rpw_eq( $vids[0], $cl31[0]['local_id'] ?? null, 'a hint equal to a local SKU selects that variation' );
+	rpw_eq( 100.0, $cl31[0]['local_price'] ?? null, 'and compares with that variation\'s price' );
+	rpw_eq( true, ! empty( $cl31[1]['unresolved'] ), 'a hint without a local match is unresolved' );
+	$mk31 = RPW_Checker::markets( $p31 );
+	rpw_eq( true, isset( $mk31[ $shop . ':' . $vids[0] ] ), 'the market of a matched watch is keyed by the variation' );
+	$unres = array_values( array_filter( $mk31, static function ( $m ) { return $m['unresolved']; } ) );
+	rpw_eq( true, isset( $unres[0] ) && null === $unres[0]['own'] && null === $unres[0]['lowest'], 'an unresolved watch has no own price, so it is never compared' );
+
+	$save_rows(
+		$p31,
+		array(
+			array( 'url' => $mu2, 'match' => 'R1-' . $p31, 'mode' => 'id', 'watch' => RPW_DB::hash( $mu2 ), 'variation' => $vids[0] ),
+			array( 'url' => $mu2, 'match' => 'other', 'watch' => '', 'variation' => 999999999 ),
+		)
+	);
+	rpw_eq( 'nothing-like-it', RPW_Settings::links( $p31 )[1]['match'] ?? null, 'a variation that is not a child of the product is refused' );
+	$save_rows(
+		$p31,
+		array(
+			array( 'url' => $mu2, 'match' => 'R1-' . $p31, 'mode' => 'id', 'watch' => RPW_DB::hash( $mu2 ) ),
+			array( 'url' => $mu2, 'match' => 'nothing-like-it', 'watch' => md5( 'rpw-test-' . $p31 ), 'variation' => $vids[1] ),
+		)
+	);
+	$cl31 = RPW_Settings::comparison_links( $p31 );
+	rpw_eq( $vids[1], $cl31[1]['local_id'] ?? null, 'choosing "Your variation" resolves a watch without a matching code' );
+
+	// Back-orders and preorders are not immediate offers.
+	$mu3       = $base . 'backorder';
+	$p32       = rpw_product( 100, array( $mu3 ) );
+	$created[] = $p32;
+	$rpw_pages[ $mu3 ] = str_replace( 'InStock', 'BackOrder', rpw_page( 70, $shop ) );
+	RPW_Checker::check_product( $p32 );
+	$mk32 = RPW_Checker::markets( $p32 );
+	rpw_eq( null, reset( $mk32 )['lowest'] ?? null, 'a back-order offer is not compared' );
+	$rpw_pages[ $mu3 ] = str_replace( 'InStock', 'PreOrder', rpw_page( 70, $shop ) );
+	RPW_Checker::check_product( $p32 );
+	$mk32 = RPW_Checker::markets( $p32 );
+	rpw_eq( null, reset( $mk32 )['lowest'] ?? null, 'a preorder offer is not compared' );
+	$rpw_pages[ $mu3 ] = rpw_page( 70, $shop );
+	RPW_Checker::check_product( $p32 );
+	$mk32 = RPW_Checker::markets( $p32 );
+	rpw_eq( 70.0, (float) ( reset( $mk32 )['lowest']['price'] ?? 0 ), 'an in-stock offer is compared' );
+	wp_set_current_user( $prev_user );
 } finally {
 	// ------------------------------------------------------------ clean up.
 	foreach ( $created as $pid ) {

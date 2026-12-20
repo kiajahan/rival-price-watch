@@ -132,7 +132,7 @@ class RPW_Checker {
 	 */
 	public static function link_by_hash( $product_id, $hash ) {
 		foreach ( RPW_Settings::links( $product_id ) as $link ) {
-			if ( RPW_DB::hash( $link['url'] ) === $hash ) {
+			if ( RPW_DB::watch_hash( $link ) === $hash ) {
 				return $link;
 			}
 		}
@@ -153,7 +153,7 @@ class RPW_Checker {
 		$jobs = array();
 		foreach ( self::watched_products() as $pid ) {
 			foreach ( RPW_Settings::links( $pid ) as $link ) {
-				$jobs[] = array( $pid, RPW_DB::hash( $link['url'] ) );
+				$jobs[] = array( $pid, RPW_DB::watch_hash( $link ) );
 			}
 		}
 		RPW_Jobs::enqueue_many( $jobs );
@@ -311,7 +311,7 @@ class RPW_Checker {
 		$lock = RPW_Jobs::lock( self::LOCK, 60 );
 		add_filter( 'rpw_request_args', $short, 99 );
 		foreach ( $links as $link ) {
-			$hash = RPW_DB::hash( $link['url'] );
+			$hash = RPW_DB::watch_hash( $link );
 			// Stop starting new requests after ~12 seconds so the page never hits a 30 s PHP limit.
 			if ( ! $lock || $checked >= self::NOW_LIMIT || ( $checked > 0 && time() - $started > 12 ) ) {
 				RPW_Jobs::enqueue( $product_id, $hash );
@@ -529,7 +529,7 @@ class RPW_Checker {
 	 *               "saved" is false when the result could not be written to the database.
 	 */
 	public static function check_link( $product_id, array $link ) {
-		$since  = RPW_DB::last_id( $product_id, RPW_DB::hash( $link['url'] ) );
+		$since  = RPW_DB::last_id( $product_id, RPW_DB::watch_hash( $link ) );
 		$result = self::inspect_link( $product_id, $link );
 		$row    = $result['row'];
 		// The page took a while to load. If the link's settings were changed (or the link
@@ -542,14 +542,14 @@ class RPW_Checker {
 		// A check that read no price (site down, no price on the page) keeps the currency the
 		// rival was last seen in, so it stays in its market instead of moving to the shop's.
 		if ( empty( $row['raw_currency'] ) && ! isset( $row['raw_price'] ) && in_array( $row['status'], array( 'error', 'noprice' ), true ) ) {
-			$prev = RPW_DB::latest_for_product( $product_id )[ RPW_DB::hash( $link['url'] ) ] ?? null;
+			$prev = RPW_DB::latest_for_product( $product_id )[ RPW_DB::watch_hash( $link ) ] ?? null;
 			if ( $prev && ! empty( $prev->raw_currency ) ) {
 				$row['raw_currency'] = (string) $prev->raw_currency;
 			}
 		}
 		// Written only if no "settings changed" mark was added since the check started, in the
 		// same database statement, so a save can never slip in between the check and the write.
-		$saved = RPW_DB::add_unless_changed( $product_id, $link['url'], $row, $since );
+		$saved = RPW_DB::add_unless_changed( $product_id, $link, $row, $since );
 		if ( null === $saved ) {
 			$row['stale'] = true;
 			$row['saved'] = false;
@@ -569,7 +569,7 @@ class RPW_Checker {
 	 */
 	public static function link_is_stale( $product_id, array $link ) {
 		wp_cache_delete( (int) $product_id, 'post_meta' );
-		$now = self::link_by_hash( $product_id, RPW_DB::hash( $link['url'] ) );
+		$now = self::link_by_hash( $product_id, RPW_DB::watch_hash( $link ) );
 		return null === $now || RPW_Metabox::reading_changed( $link, $now );
 	}
 
@@ -592,61 +592,83 @@ class RPW_Checker {
 	public static function summary( $product_id ) {
 		$product = wc_get_product( $product_id );
 		$own     = $product ? (float) $product->get_price() : 0.0;
-		$out     = self::summary_from( $own, RPW_Settings::links( $product_id ), RPW_DB::latest_for_product( $product_id ) );
+		$out     = self::summary_from( $own, RPW_Settings::comparison_links( $product_id ), RPW_DB::latest_for_product( $product_id ), RPW_Settings::market_prices( $product_id ) );
 
 		$out['product'] = $product;
 		return $out;
 	}
 
 	/**
-	 * Summary worked out from data already in memory (no database access).
+	 * Use the same price and percentage as the market and its alerts. Rank
+	 * by the largest percentage undercut, never by unrelated raw amounts.
+	 * In the combined view convert both sides together when a rate exists.
 	 *
-	 * @param float $own    Your price in the shop currency.
-	 * @param array $links  Links of the product.
-	 * @param array $latest Latest rows keyed by link hash.
-	 * @return array own, rows, lowest, diff, gap, checked.
+	 * @param float  $own      Shop price.
+	 * @param array  $links    Watches with their resolved local prices.
+	 * @param array  $latest   Latest results keyed by watch hash.
+	 * @param array  $set      Manual market prices.
+	 * @param string $currency Optional market filter.
+	 * @return array|null Null if the selected market has no watches.
 	 */
-	public static function summary_from( $own, array $links, array $latest ) {
+	public static function summary_from( $own, array $links, array $latest, array $set = array(), $currency = '' ) {
+		$shop    = RPW_Currency::shop();
+		$markets = self::markets_from( $own, $links, $latest, $set );
+		$best    = null;
 		$rows    = array();
-		$lowest  = null;
 		$checked = null;
+		foreach ( $markets as $market ) {
+			if ( '' !== $currency && $market['currency'] !== $currency ) {
+				continue;
+			}
+			foreach ( $market['rows'] as $row ) {
+				$row['market'] = $market['currency'];
+				$row['manual'] = 'set' === $market['own_source'];
+				$rows[]        = $row;
+			}
+			if ( $market['checked'] > $checked ) {
+				$checked = $market['checked'];
+			}
+			if ( null === $best || ( null !== $market['diff'] && ( null === $best['diff'] || $market['diff'] < $best['diff'] ) ) ) {
+				$best = $market;
+			}
+		}
+		if ( ! $best && '' !== $currency ) {
+			return null;
+		}
+		$cur    = $best['currency'] ?? $shop;
+		$source = $best['own_source'] ?? 'shop';
+		$price  = $best ? $best['own'] : $own;
+		$lowest = $best['lowest'] ?? null;
+		$gap    = $best['gap'] ?? null;
+		$approx = 'converted' === $source;
 
-		foreach ( $links as $link ) {
-			$hash   = RPW_DB::hash( $link['url'] );
-			$last   = isset( $latest[ $hash ] ) ? $latest[ $hash ] : null;
-			$rows[] = array(
-				'link' => $link,
-				'last' => $last,
-			);
-			if ( $last ) {
-				$checked = ( null === $checked || $last->checked_at > $checked ) ? $last->checked_at : $checked;
-				$p = self::current_price( $last );
-				if ( null !== $p && '0' !== (string) $last->in_stock ) {
-					if ( null === $lowest || $p < $lowest['price'] ) {
-						$lowest = array(
-							'price' => $p,
-							'name'  => RPW_Settings::link_name( $link ),
-							'url'   => $link['url'],
-						);
-					}
+		if ( '' === $currency && $cur !== $shop ) {
+			$rate = RPW_Currency::to_shop( 1, $cur );
+			if ( $rate > 0 ) {
+				$cur    = $shop;
+				$approx = 'set' === $source;
+				$price  = null === $price ? null : $price * $rate;
+				$gap    = null === $gap ? null : $gap * $rate;
+				if ( $lowest ) {
+					$lowest['price'] *= $rate;
 				}
+			} elseif ( null === $price ) {
+				// Without a rate or a local price there is no comparison.
+				$lowest = null;
 			}
 		}
 
-		$diff = null;
-		$gap  = null;
-		if ( $lowest && $own > 0 ) {
-			$gap  = $lowest['price'] - $own;
-			$diff = $gap / $own * 100;
-		}
-
 		return array(
-			'own'     => $own,
-			'rows'    => $rows,
-			'lowest'  => $lowest,
-			'diff'    => $diff,
-			'gap'     => $gap,
-			'checked' => $checked,
+			'own'       => $price,
+			'rows'      => $rows,
+			'lowest'    => $lowest,
+			'diff'      => $best['diff'] ?? null,
+			'gap'       => $gap,
+			'checked'   => $checked,
+			'currency'  => $cur,
+			'market'    => $best['currency'] ?? $shop,
+			'variation' => $best['variation'] ?? '',
+			'approx'    => $approx,
 		);
 	}
 
@@ -727,16 +749,36 @@ class RPW_Checker {
 	public static function markets( $product_id ) {
 		$product = wc_get_product( $product_id );
 		$shop_p  = $product ? (float) $product->get_price() : 0.0;
-		return self::markets_from( $shop_p, RPW_Settings::links( $product_id ), RPW_DB::latest_for_product( $product_id ), RPW_Settings::market_prices( $product_id ) );
+		return self::markets_from( $shop_p, RPW_Settings::comparison_links( $product_id ), RPW_DB::latest_for_product( $product_id ), RPW_Settings::market_prices( $product_id ) );
 	}
 
 	/**
-	 * Markets worked out from data already in memory (no database access).
+	 * Compare only offers for the same local variation and currency. Keep
+	 * existing product-level keys for watches without a local variation.
+	 */
+	private static function group_key( array $link, $cur ) {
+		if ( ! empty( $link['local_id'] ) ) {
+			return $cur . ':' . $link['local_id'];
+		}
+		if ( ! empty( $link['unresolved'] ) || ! empty( $link['watch_id'] ) ) {
+			return $cur . ':w' . RPW_DB::watch_hash( $link );
+		}
+		return $cur;
+	}
+
+	/** Whether the offer is eligible for a price comparison or a new alert. */
+	public static function available( $stock ) {
+		return null === $stock ? ! RPW_Settings::get( 'confirmed_only' ) : 1 === (int) $stock;
+	}
+
+	/**
+	 * Markets computed from preloaded watches and prices. Each group uses
+	 * one local price, even when several variations share a product page.
 	 *
 	 * @param float $shop_p Your price in the shop currency.
-	 * @param array $links  Links of the product.
-	 * @param array $latest Latest rows keyed by link hash.
-	 * @param array $set    Your own prices per foreign currency.
+	 * @param array $links  Watches with resolved variations.
+	 * @param array $latest Latest results keyed by watch hash.
+	 * @param array $set    Your own prices per market.
 	 * @return array<string, array>
 	 */
 	public static function markets_from( $shop_p, array $links, array $latest, array $set ) {
@@ -745,52 +787,63 @@ class RPW_Checker {
 		$out   = array();
 
 		foreach ( $links as $link ) {
-			$last = $latest[ RPW_DB::hash( $link['url'] ) ] ?? null;
+			$hash = RPW_DB::watch_hash( $link );
+			$last = $latest[ $hash ] ?? null;
 			$cur  = self::market_of( $link, $last );
-			if ( ! isset( $out[ $cur ] ) ) {
-				$out[ $cur ] = array(
-					'currency' => $cur,
-					'rows'     => array(),
-					'lowest'   => null,
-					'checked'  => null,
+			$key  = self::group_key( $link, $cur );
+			if ( ! isset( $out[ $key ] ) ) {
+				$out[ $key ] = array(
+					'currency'   => $cur,
+					'key'        => $key,
+					'variation'  => $link['local_label'] ?? '',
+					'unresolved' => ! empty( $link['unresolved'] ),
+					'shop_price' => $link['local_price'] ?? $shop_p,
+					'rows'       => array(),
+					'lowest'     => null,
+					'checked'    => null,
 				);
 			}
-			$out[ $cur ]['rows'][] = array(
+			$out[ $key ]['rows'][] = array(
 				'link' => $link,
 				'last' => $last,
 			);
 			if ( ! $last ) {
 				continue;
 			}
-			$m            = &$out[ $cur ];
+			$m            = &$out[ $key ];
 			$m['checked'] = ( null === $m['checked'] || $last->checked_at > $m['checked'] ) ? $last->checked_at : $m['checked'];
-			// Price in this market's currency (any check that found a price, even without an exchange rate).
-			$native = self::price_in_market( $last, $cur );
-			if ( in_array( $last->status, array( 'ok', 'norate' ), true ) && $native > 0 && '0' !== (string) $last->in_stock ) {
+			$native       = self::price_in_market( $last, $cur );
+			if ( ! $m['unresolved'] && in_array( $last->status, array( 'ok', 'norate' ), true ) && $native > 0 && self::available( $last->in_stock ) ) {
 				if ( null === $m['lowest'] || $native < $m['lowest']['price'] ) {
 					$m['lowest'] = array(
 						'price' => $native,
 						'name'  => RPW_Settings::link_name( $link ),
 						'url'   => $link['url'],
+						'hash'  => $hash,
 					);
 				}
 			}
 			unset( $m );
 		}
 
-		foreach ( $out as $cur => &$m ) {
-			if ( $cur === $shop ) {
-				$m['own']        = $shop_p > 0 ? $shop_p : null;
+		foreach ( $out as $key => &$m ) {
+			$cur             = $m['currency'];
+			$local           = $m['shop_price'];
+			$m['own']        = null;
+			$m['own_source'] = 'none';
+			if ( $m['unresolved'] ) {
+				// No parent minimum or market override for an unknown variation.
+				$m['shop_price'] = null;
+			} elseif ( $cur === $shop ) {
+				$m['own']        = $local > 0 ? $local : null;
 				$m['own_source'] = 'shop';
-			} elseif ( ! empty( $set[ $cur ] ) ) {
-				$m['own']        = (float) $set[ $cur ];
+			} elseif ( ! empty( $set[ $key ] ) ) {
+				$m['own']        = (float) $set[ $key ];
 				$m['own_source'] = 'set';
 			} else {
-				$m['own']        = null;
-				$m['own_source'] = 'none';
-				$rate            = RPW_Currency::convert( 1, $cur, $shop, $rates );
-				if ( $shop_p > 0 && $rate > 0 ) {
-					$m['own']        = $shop_p / $rate;
+				$rate = RPW_Currency::convert( 1, $cur, $shop, $rates );
+				if ( $local > 0 && $rate > 0 ) {
+					$m['own']        = $local / $rate;
 					$m['own_source'] = 'converted';
 				}
 			}
@@ -798,25 +851,25 @@ class RPW_Checker {
 			$m['gap']  = null;
 			if ( $m['lowest'] && $m['own'] > 0 ) {
 				$m['gap']  = $m['lowest']['price'] - $m['own'];
-				$m['diff'] = $m['gap'] / $m['own'] * 100;
+				$m['diff'] = round( $m['gap'] / $m['own'] * 100, 10 );
 			}
 		}
 		unset( $m );
 
-		// Shop currency first, then the others alphabetically.
 		uksort(
 			$out,
 			static function ( $a, $b ) use ( $shop ) {
-				return ( $a === $shop ? -1 : ( $b === $shop ? 1 : strcmp( $a, $b ) ) );
+				$first  = explode( ':', $a, 2 )[0] === $shop;
+				$second = explode( ':', $b, 2 )[0] === $shop;
+				return $first === $second ? strcmp( $a, $b ) : ( $first ? -1 : 1 );
 			}
 		);
-
 		return $out;
 	}
 
 	/**
 	 * Everything the overview needs to filter and sort all watched products,
-	 * read with two queries however many products there are.
+	 * read in bulk, including one variation query for watches with hints.
 	 *
 	 * Your price comes straight from the product's price field here; the rows
 	 * that are shown are worked out again with the full WooCommerce product.
@@ -857,10 +910,21 @@ class RPW_Checker {
 				$out[ $pid ]['set'] = RPW_Settings::clean_market_prices( maybe_unserialize( $r->meta_value ) );
 			}
 		}
+		$parents = array();
 		foreach ( $out as $pid => $item ) {
 			if ( ! $item['links'] ) {
 				unset( $out[ $pid ] );
 			}
+			foreach ( $item['links'] as $link ) {
+				if ( $link['variation_id'] || '' !== $link['match'] ) {
+					$parents[] = $pid;
+					break;
+				}
+			}
+		}
+		$children = RPW_Settings::variations( $parents );
+		foreach ( $parents as $pid ) {
+			$out[ $pid ]['links'] = RPW_Settings::resolve_variations( $out[ $pid ]['links'], $children[ $pid ] ?? null );
 		}
 		return $out;
 	}
@@ -888,10 +952,9 @@ class RPW_Checker {
 	/**
 	 * Markets for alert decisions.
 	 *
-	 * A fetch that failed (timeout, HTTP error) says nothing about the rival's price,
-	 * so for such a link the last result where its page really answered is used
-	 * (up to ALERT_GRACE old). A temporary failure therefore neither clears the
-	 * "already emailed" record nor drops an alert that is waiting to be sent.
+	 * Consider only quotes within ALERT_GRACE. When there is no qualifying
+	 * current offer, a failed fetch can fall back to the last answer so that
+	 * collect_alert() can preserve an existing notification.
 	 *
 	 * @param int $product_id Product ID.
 	 * @return array See markets_from().
@@ -899,19 +962,46 @@ class RPW_Checker {
 	public static function alert_markets( $product_id ) {
 		$product = wc_get_product( $product_id );
 		$shop_p  = $product ? (float) $product->get_price() : 0.0;
-		$links   = RPW_Settings::links( $product_id );
+		$links   = RPW_Settings::comparison_links( $product_id );
 		$latest  = RPW_DB::latest_for_product( $product_id );
 		$since   = gmdate( 'Y-m-d H:i:s', time() - self::ALERT_GRACE );
+		$failed  = array();
 		foreach ( $links as $link ) {
-			$hash = RPW_DB::hash( $link['url'] );
+			$hash = RPW_DB::watch_hash( $link );
+			if ( isset( $latest[ $hash ] ) && $latest[ $hash ]->checked_at < $since ) {
+				unset( $latest[ $hash ] );
+			}
 			if ( isset( $latest[ $hash ] ) && 'error' === $latest[ $hash ]->status ) {
-				$answered = RPW_DB::last_answered( $product_id, $hash, $since );
-				if ( $answered ) {
+				$failed[ $hash ] = $link;
+			}
+		}
+
+		$prices  = RPW_Settings::market_prices( $product_id );
+		$markets = self::markets_from( $shop_p, $links, $latest, $prices );
+		// Prefer a verified undercut. A failed rival's old price must never hide
+		// a fresh qualifying offer in the same market.
+		$min = (float) RPW_Settings::get( 'alert_percent' );
+		foreach ( $failed as $hash => $link ) {
+			$answered = RPW_DB::last_answered( $product_id, $hash, $since );
+			if ( $answered ) {
+				$cur = self::group_key( $link, self::market_of( $link, $answered ) );
+				if ( ! isset( $markets[ $cur ] ) || ! self::qualifies_for_alert( $markets[ $cur ], $min ) ) {
 					$latest[ $hash ] = $answered;
 				}
 			}
 		}
-		return self::markets_from( $shop_p, $links, $latest, RPW_Settings::market_prices( $product_id ) );
+		return $failed ? self::markets_from( $shop_p, $links, $latest, $prices ) : $markets;
+	}
+
+	/**
+	 * Test an inclusive percentage threshold without floating point noise.
+	 *
+	 * @param array $market Market comparison.
+	 * @param float $min    Minimum discount percentage.
+	 * @return bool
+	 */
+	private static function qualifies_for_alert( array $market, $min ) {
+		return null !== $market['diff'] && $market['diff'] < 0 && -$market['diff'] >= $min;
 	}
 
 	/**
@@ -934,12 +1024,11 @@ class RPW_Checker {
 		$was     = array( $alerted, $pending );
 		$min     = (float) RPW_Settings::get( 'alert_percent' );
 		$markets = self::alert_markets( $product_id );
+		$latest  = RPW_DB::latest_for_product( $product_id );
 
-		// One check per market (currency): compare in that currency.
+		// Alert state belongs to this local variation and currency.
 		foreach ( $markets as $cur => $m ) {
-			$cheaper = $m['lowest'] && $m['own'] > 0 && $m['lowest']['price'] < $m['own']
-				&& ( $m['own'] - $m['lowest']['price'] ) / $m['own'] * 100 >= $min;
-			if ( ! $cheaper ) {
+			if ( ! self::qualifies_for_alert( $m, $min ) ) {
 				unset( $pending[ $cur ] );
 				// While a link waits to be read again after its settings changed, nothing is known
 				// about this market yet: keep the record of what was emailed, so the same
@@ -949,17 +1038,28 @@ class RPW_Checker {
 				}
 				continue;
 			}
-			$key = md5( $m['lowest']['url'] . '|' . $m['lowest']['price'] . '|' . $m['own'] );
+			$hash = $m['lowest']['hash'];
+			// Preserve the deduplication key of legacy, single-URL watches.
+			$identity = RPW_DB::hash( $m['lowest']['url'] ) === $hash ? $m['lowest']['url'] : $hash;
+			$key      = md5( $identity . '|' . $m['lowest']['price'] . '|' . $m['own'] );
 			if ( ( $alerted[ $cur ] ?? '' ) === $key ) {
 				// This exact situation was already emailed.
 				unset( $pending[ $cur ] );
 				continue;
 			}
+			// A temporary failure can preserve an existing notification, but
+			// should never start a new one from a previous check's price.
+			if ( 'error' === ( $latest[ $hash ]->status ?? '' ) && ( $pending[ $cur ]['key'] ?? '' ) !== $key ) {
+				unset( $pending[ $cur ] );
+				continue;
+			}
 			$pending[ $cur ] = array(
-				'key'    => $key,
-				'approx' => 'converted' === $m['own_source'],
-				'own'    => $m['own'],
-				'lowest' => $m['lowest'],
+				'key'       => $key,
+				'currency'  => $m['currency'],
+				'variation' => $m['variation'],
+				'approx'    => 'converted' === $m['own_source'],
+				'own'       => $m['own'],
+				'lowest'    => $m['lowest'],
 			);
 		}
 		// Markets that no longer exist (link removed, currency changed).
@@ -1049,20 +1149,21 @@ class RPW_Checker {
 				delete_post_meta( $pid, '_rpw_pending' );
 				continue;
 			}
-			foreach ( $pending as $cur => $a ) {
+			foreach ( $pending as $group => $a ) {
+				$cur = $a['currency'] ?? $group;
 				if ( empty( $a['lowest']['url'] ) || empty( $a['key'] ) ) {
 					continue;
 				}
 				$groups[ $cur ][] = sprintf(
 					/* translators: 1: product name, 2: your price, 3: competitor name, 4: competitor price, 5: competitor URL. */
 					__( '- %1$s: your price %2$s, %3$s sells it for %4$s (%5$s)', 'rival-price-watch' ),
-					$product->get_name(),
+					$product->get_name() . ( ! empty( $a['variation'] ) ? ' · ' . $a['variation'] : '' ),
 					( ! empty( $a['approx'] ) ? '≈ ' : '' ) . self::plain_price( $a['own'], $cur ),
 					$a['lowest']['name'],
 					self::plain_price( $a['lowest']['price'], $cur ),
 					$a['lowest']['url']
 				);
-				$sent[ $pid ][ $cur ] = $a['key'];
+				$sent[ $pid ][ $group ] = $a['key'];
 			}
 		}
 		if ( ! $sent ) {

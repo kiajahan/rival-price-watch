@@ -200,7 +200,7 @@ class RPW_Admin {
 			if ( null === $row['in_stock'] ) {
 				$stock = __( 'not stated on the page', 'rival-price-watch' );
 			} else {
-				$stock = $row['in_stock'] ? __( 'in stock', 'rival-price-watch' ) : __( 'out of stock', 'rival-price-watch' );
+				$stock = $row['in_stock'] ? __( 'in stock', 'rival-price-watch' ) : __( 'unavailable now', 'rival-price-watch' );
 			}
 			/* translators: %s: in stock / out of stock. */
 			$lines[] = sprintf( __( 'Stock: %s', 'rival-price-watch' ), $stock );
@@ -213,7 +213,7 @@ class RPW_Admin {
 
 			if ( '' === $link['match'] && (int) $found['candidates'] > 1 ) {
 				/* translators: %d: number of offers. */
-				$warn[] = sprintf( __( 'This page lists %d offers or versions. The cheapest one in stock of the first product was used. Fill in "Variant" to pick the right one.', 'rival-price-watch' ), (int) $found['candidates'] );
+				$warn[] = sprintf( __( 'This page lists %d offers or versions. Check the selected offer or fill in "Variant" to choose one.', 'rival-price-watch' ), (int) $found['candidates'] );
 			}
 			if ( '' !== $link['match'] && null === $found['matched'] ) {
 				$warn[] = __( 'This page does not describe its versions in a way that can be read, so the variant text could not be checked.', 'rival-price-watch' );
@@ -360,7 +360,7 @@ class RPW_Admin {
 	 * Overview table.
 	 *
 	 * Filtering and sorting use RPW_Checker::index(), which reads every watched
-	 * product with two queries. Full product data is loaded only for the rows of
+	 * product in bulk. Full product data is loaded only for the rows of
 	 * the page being shown.
 	 */
 	private static function render_overview() {
@@ -371,27 +371,21 @@ class RPW_Admin {
 		// phpcs:enable
 		$index    = RPW_Checker::index();
 		$per_page = 30;
-		$shop     = RPW_Currency::shop();
 
 		$order      = array();
 		$currencies = array();
 		foreach ( $index as $pid => $item ) {
 			foreach ( $item['links'] as $link ) {
-				$last = $item['latest'][ RPW_DB::hash( $link['url'] ) ] ?? null;
+				$last = $item['latest'][ RPW_DB::watch_hash( $link ) ] ?? null;
 				$c    = RPW_Checker::market_of( $link, $last );
 
 				$currencies[ $c ] = true;
 			}
-			if ( '' !== $cur ) {
-				// One market: compare in that currency only.
-				$markets = RPW_Checker::markets_from( $item['own'], $item['links'], $item['latest'], $item['set'] );
-				if ( ! isset( $markets[ $cur ] ) ) {
-					continue;
-				}
-				$diff = $markets[ $cur ]['diff'];
-			} else {
-				$diff = RPW_Checker::summary_from( $item['own'], $item['links'], $item['latest'] )['diff'];
+			$comparison = RPW_Checker::summary_from( $item['own'], $item['links'], $item['latest'], $item['set'], $cur );
+			if ( ! $comparison ) {
+				continue;
 			}
+			$diff = $comparison['diff'];
 			if ( $only_cheaper && ( null === $diff || $diff >= 0 ) ) {
 				continue;
 			}
@@ -409,26 +403,9 @@ class RPW_Admin {
 			_prime_post_caches( $page_ids, false, true );
 		}
 		foreach ( $page_ids as $pid ) {
-			if ( '' !== $cur ) {
-				$markets = RPW_Checker::markets( $pid );
-				if ( ! isset( $markets[ $cur ] ) ) {
-					continue;
-				}
-				$m = $markets[ $cur ];
-				$s = array(
-					'product'  => wc_get_product( $pid ),
-					'own'      => (float) $m['own'],
-					'rows'     => $m['rows'],
-					'lowest'   => $m['lowest'],
-					'diff'     => $m['diff'],
-					'gap'      => $m['gap'],
-					'checked'  => $m['checked'],
-					'currency' => $cur,
-					'approx'   => 'converted' === $m['own_source'],
-				);
-			} else {
-				$s = RPW_Checker::summary( $pid );
-			}
+			$item         = $index[ $pid ];
+			$s            = RPW_Checker::summary_from( $item['own'], $item['links'], $item['latest'], $item['set'], $cur );
+			$s['product'] = wc_get_product( $pid );
 			if ( $s['product'] ) {
 				$summaries[] = $s;
 			}
@@ -457,7 +434,7 @@ class RPW_Admin {
 				<input type="hidden" name="page" value="<?php echo esc_attr( self::PAGE ); ?>">
 				<?php if ( $only_cheaper ) : ?><input type="hidden" name="cheaper" value="1"><?php endif; ?>
 				<select name="cur" onchange="this.form.submit()" aria-label="<?php esc_attr_e( 'Market', 'rival-price-watch' ); ?>">
-					<option value=""><?php esc_html_e( 'All markets (converted to shop currency)', 'rival-price-watch' ); ?></option>
+					<option value=""><?php esc_html_e( 'All markets (largest percentage discount first)', 'rival-price-watch' ); ?></option>
 					<?php foreach ( array_keys( $currencies ) as $c ) : ?>
 						<option value="<?php echo esc_attr( $c ); ?>" <?php selected( $cur, $c ); ?>><?php echo esc_html( $c . ' · ' . RPW_Currency::name( $c ) ); ?></option>
 					<?php endforeach; ?>
@@ -483,33 +460,39 @@ class RPW_Admin {
 		<table class="widefat striped rpw-table">
 			<thead>
 				<tr>
-					<th><?php esc_html_e( 'Product', 'rival-price-watch' ); ?></th>
-					<th><?php esc_html_e( 'Your price', 'rival-price-watch' ); ?></th>
-					<th><?php esc_html_e( 'Cheapest rival', 'rival-price-watch' ); ?></th>
-					<th><?php esc_html_e( 'Difference', 'rival-price-watch' ); ?></th>
-					<th><?php esc_html_e( 'All rivals', 'rival-price-watch' ); ?></th>
-					<th><?php esc_html_e( 'Last checked', 'rival-price-watch' ); ?></th>
-					<th></th>
+					<th scope="col"><?php esc_html_e( 'Product', 'rival-price-watch' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Your price', 'rival-price-watch' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Best rival offer', 'rival-price-watch' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Difference', 'rival-price-watch' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'All rivals', 'rival-price-watch' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Last checked', 'rival-price-watch' ); ?></th>
+					<th scope="col"><span class="screen-reader-text"><?php esc_html_e( 'Actions', 'rival-price-watch' ); ?></span></th>
 				</tr>
 			</thead>
 			<tbody>
 			<?php foreach ( $summaries as $s ) : ?>
-				<?php $pid = $s['product']->get_id(); ?>
+				<?php
+				$pid = $s['product']->get_id();
+				/* translators: %s: product name. */
+				$check_label = sprintf( __( 'Check now: %s', 'rival-price-watch' ), $s['product']->get_name() );
+				?>
 				<tr>
-					<td><a href="<?php echo esc_url( get_edit_post_link( $pid ) ); ?>"><strong><?php echo esc_html( $s['product']->get_name() ); ?></strong></a></td>
+					<td><a href="<?php echo esc_url( get_edit_post_link( $pid ) ); ?>"><strong><?php echo esc_html( $s['product']->get_name() ); ?></strong></a>
+						<br><span class="rpw-muted"><?php echo esc_html( $s['market'] . ( $s['variation'] ? ' · ' . $s['variation'] : '' ) ); ?></span>
+					</td>
 					<td><?php echo $s['own'] > 0 ? ( ! empty( $s['approx'] ) ? '≈ ' : '' ) . wp_kses_post( RPW_Checker::money( $s['own'], $s['currency'] ?? null ) ) : '&mdash;'; ?></td>
 					<td>
 						<?php if ( $s['lowest'] ) : ?>
 							<?php echo wp_kses_post( RPW_Checker::money( $s['lowest']['price'], $s['currency'] ?? null ) ); ?>
-							<br><a href="<?php echo esc_url( $s['lowest']['url'] ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $s['lowest']['name'] ); ?></a>
+							<br><a href="<?php echo esc_url( $s['lowest']['url'] ); ?>" target="_blank" rel="noopener noreferrer"><?php echo esc_html( $s['lowest']['name'] ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'rival-price-watch' ); ?></span></a>
 						<?php else : ?>
 							&mdash;
 						<?php endif; ?>
 					</td>
 					<td><?php echo self::diff_badge( $s['diff'], $s['gap'], $s['currency'] ?? null ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?></td>
-					<td class="rpw-rivals"><?php self::rival_list( $s['rows'] ); ?></td>
+					<td class="rpw-rivals"><?php self::rival_list( $s['rows'], $cur ); ?></td>
 					<td><?php echo $s['checked'] ? esc_html( self::ago( $s['checked'] ) ) : esc_html__( 'Never', 'rival-price-watch' ); ?></td>
-					<td><a class="button button-small" href="<?php echo esc_url( self::check_url( $pid ) ); ?>"><?php esc_html_e( 'Check now', 'rival-price-watch' ); ?></a></td>
+					<td><a class="button button-small" aria-label="<?php echo esc_attr( $check_label ); ?>" href="<?php echo esc_url( self::check_url( $pid ) ); ?>"><?php esc_html_e( 'Check now', 'rival-price-watch' ); ?></a></td>
 				</tr>
 			<?php endforeach; ?>
 			</tbody>
@@ -543,16 +526,17 @@ class RPW_Admin {
 			return '&mdash;';
 		}
 		$amount = '';
-		if ( null !== $gap && abs( $diff ) > 0.5 ) {
+		if ( null !== $gap && 0.0 !== (float) $diff ) {
 			$amount = '<br><span class="rpw-gap">' . ( $gap < 0 ? '&minus;' : '+' ) . wp_kses_post( RPW_Checker::money( abs( $gap ), $currency ) ) . '</span>';
 		}
-		$class = $diff < -0.5 ? 'rpw-bad' : ( $diff > 0.5 ? 'rpw-good' : 'rpw-even' );
-		if ( $diff < -0.5 ) {
+		$class   = $diff < 0 ? 'rpw-bad' : ( $diff > 0 ? 'rpw-good' : 'rpw-even' );
+		$percent = abs( $diff ) < 0.01 ? '<' . number_format_i18n( 0.01, 2 ) : number_format_i18n( abs( $diff ), abs( $diff ) < 1 ? 2 : 1 );
+		if ( $diff < 0 ) {
 			/* translators: %s: percent. */
-			$text = sprintf( __( 'Rival %s%% cheaper', 'rival-price-watch' ), number_format_i18n( abs( $diff ), 1 ) );
-		} elseif ( $diff > 0.5 ) {
+			$text = sprintf( __( 'Rival %s%% cheaper', 'rival-price-watch' ), $percent );
+		} elseif ( $diff > 0 ) {
 			/* translators: %s: percent. */
-			$text = sprintf( __( 'You are %s%% cheaper', 'rival-price-watch' ), number_format_i18n( $diff, 1 ) );
+			$text = sprintf( __( 'Rival %s%% more expensive', 'rival-price-watch' ), $percent );
 		} else {
 			$text = __( 'Same price', 'rival-price-watch' );
 		}
@@ -562,33 +546,63 @@ class RPW_Admin {
 	/**
 	 * List of rivals with their latest price or problem.
 	 *
-	 * @param array $rows Rows from summary().
+	 * @param array  $rows     Rows from summary().
+	 * @param string $currency Optional market filter.
 	 */
-	public static function rival_list( array $rows ) {
+	public static function rival_list( array $rows, $currency = '' ) {
 		echo '<ul>';
 		foreach ( $rows as $r ) {
 			$name = RPW_Settings::link_name( $r['link'] );
-			echo '<li><a href="' . esc_url( $r['link']['url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $name ) . '</a>: ';
+			echo '<li><a href="' . esc_url( $r['link']['url'] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $name ) . '<span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'rival-price-watch' ) . '</span></a>: ';
 			$last = $r['last'];
 			if ( ! $last ) {
 				echo '<span class="rpw-muted">' . esc_html__( 'not checked yet', 'rival-price-watch' ) . '</span>';
+			} elseif ( ( ! empty( $r['manual'] ) || ( '' !== $currency && null !== RPW_Checker::current_price( $last ) ) )
+				&& in_array( $last->status, array( 'ok', 'norate' ), true ) && ! empty( $r['market'] ) ) {
+				echo wp_kses_post( RPW_Checker::money( RPW_Checker::price_in_market( $last, $r['market'] ), $r['market'] ) );
 			} elseif ( null !== RPW_Checker::current_price( $last ) ) {
 				echo wp_kses_post( wc_price( RPW_Checker::current_price( $last ) ) );
 				$original = self::original_price( $last );
 				if ( $original ) {
 					echo ' <span class="rpw-muted">(' . esc_html( $original ) . ')</span>';
 				}
-				if ( '0' === (string) $last->in_stock ) {
-					echo ' <span class="rpw-muted">(' . esc_html__( 'out of stock', 'rival-price-watch' ) . ')</span>';
-				}
 			} elseif ( in_array( $last->status, array( 'ok', 'norate' ), true ) ) {
-				echo esc_html( (string) self::original_price( $last ) ) . ' <a class="rpw-error" title="' . esc_attr( $last->message ) . '" href="' . esc_url( admin_url( 'admin.php?page=' . self::PAGE . '&tab=settings#rpw-rates' ) ) . '">' . esc_html__( 'needs an exchange rate', 'rival-price-watch' ) . '</a>';
+				echo esc_html( (string) self::original_price( $last ) ) . ' <a class="rpw-error" href="' . esc_url( admin_url( 'admin.php?page=' . self::PAGE . '&tab=settings#rpw-rates' ) ) . '">' . esc_html__( 'needs an exchange rate', 'rival-price-watch' ) . '</a>';
+				if ( 'norate' === $last->status ) {
+					self::error_detail( $last );
+				}
 			} else {
-				echo '<span class="rpw-error" title="' . esc_attr( $last->message ) . '">' . esc_html( self::status_label( $last->status ) ) . '</span>';
+				echo '<span class="rpw-error">' . esc_html( self::status_label( $last->status ) ) . '</span>';
+				self::error_detail( $last );
+			}
+			if ( $last && in_array( $last->status, array( 'ok', 'norate' ), true ) ) {
+				self::stock_note( $last->in_stock );
+			}
+			if ( ! empty( $r['link']['unresolved'] ) ) {
+				echo ' <span class="rpw-error">' . esc_html__( 'Choose a matching variation to compare prices.', 'rival-price-watch' ) . '</span>';
 			}
 			echo '</li>';
 		}
 		echo '</ul>';
+	}
+
+	/** Display uncertain stock separately from offers unavailable today. */
+	public static function stock_note( $stock ) {
+		if ( 1 !== (int) $stock ) {
+			$note = null === $stock ? __( 'stock unknown', 'rival-price-watch' ) : __( 'unavailable now', 'rival-price-watch' );
+			echo ' <span class="rpw-muted">(' . esc_html( $note ) . ')</span>';
+		}
+	}
+
+	/**
+	 * Show the reason for a failed check without requiring a mouse hover.
+	 *
+	 * @param object $last Latest price row.
+	 */
+	public static function error_detail( $last ) {
+		if ( '' !== trim( (string) $last->message ) ) {
+			echo '<small class="rpw-muted rpw-error-detail">' . esc_html( $last->message ) . '</small>';
+		}
 	}
 
 	/**
@@ -667,6 +681,10 @@ class RPW_Admin {
 						</select>
 						<p class="description"><?php esc_html_e( 'Uses WP-Cron, which runs when someone visits your site. On quiet sites, set up a real server cron job for exact timing.', 'rival-price-watch' ); ?></p>
 					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Availability', 'rival-price-watch' ); ?></th>
+					<td><label><input type="checkbox" name="<?php echo esc_attr( $o ); ?>[confirmed_only]" value="1" <?php checked( $s['confirmed_only'], 1 ); ?>> <?php esc_html_e( 'Compare and alert only when the rival confirms the item is in stock.', 'rival-price-watch' ); ?></label></td>
 				</tr>
 				<tr>
 					<th scope="row"><?php esc_html_e( 'Email alerts', 'rival-price-watch' ); ?></th>

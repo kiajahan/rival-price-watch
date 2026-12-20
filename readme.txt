@@ -4,7 +4,7 @@ Tags: woocommerce, price tracking, competitor prices, price monitor, price alert
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.4.0
+Stable tag: 0.5.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -16,7 +16,7 @@ Rival Price Watch tells you when a competitor sells the same product for less.
 
 1. Open a product and paste the link of the same product on one or more competitor sites.
 2. The plugin visits those pages on a schedule and reads their price.
-3. **WooCommerce → Rival Prices** shows every product, your price, the cheapest rival and the difference, with the most undercut products first.
+3. **WooCommerce → Rival Prices** shows every product, your price, the best rival offer and the difference. Products with the largest percentage discount appear first.
 4. You get one email when a competitor becomes cheaper than you.
 
 **How prices are read**
@@ -33,7 +33,7 @@ Most online shops publish their product data in a standard format (schema.org) s
 * Checks twice a day, daily, weekly or only on demand
 * Large catalogues are checked in small background batches
 * Price history chart on each product
-* Out-of-stock rival offers are ignored when finding the cheapest rival
+* Comparisons and alerts exclude out-of-stock items, preorders, presales and backorders. Enable **Availability** in Settings to also exclude unknown stock.
 * Shows the difference as a percentage and as an amount in your currency
 * Markets by currency: rivals are grouped by the currency they sell in (USD, EUR, IRT, ...) and compared in that currency. Set your own price per market (for example 79 USD or 72 EUR); without it the shop price is converted (marked ≈)
 * Overview filter per market, and alert emails grouped by currency
@@ -103,6 +103,14 @@ Under the Variant field, choose how it is matched:
 * **Words in the name** (default): every word you type must appear as a whole word in the offer's name, colour, size, codes or link. "red" does not match "infrared" and "128" does not match "1280", but "128" still matches "128GB".
 * **Exact SKU / barcode / MPN**: the offer's SKU, barcode (GTIN) or MPN must be exactly the code you typed (capital letters do not matter). "ABC" never matches "ABC-XL"; if no offer has that exact code, the link shows "variant not found" and is not compared.
 
+= Can I track multiple versions on the same page? =
+
+Add a separate row for each version and use a different Variant value in each row. Each watch keeps its own history. On variable products, a unique local SKU or barcode matching the hint selects the WooCommerce variation. If the codes differ, use **Your variation** to select the local product variation. A hint without a clear local match pauses comparisons and alerts until you choose one. Leaving both fields at their defaults compares the product as a whole.
+
+= How are offers across markets compared? =
+
+Each comparison uses the local variation and currency. You can set a separate foreign price for each variation. A general product price applies to the product as a whole. Without a local market price the plugin converts the WooCommerce price using your rates. The overview shows the largest percentage saving relative to your price. Without a rate, a manual market price still allows a comparison in the original currency.
+
 = A link says "variant not confirmed" =
 
 You filled in the **Variant** field, and a price was found, but the page does not show that it belongs to that variant. It is not compared, so a wrong version can never trigger an alert. Use the SKU or barcode of the right version, or clear the field if the page only sells one version.
@@ -151,6 +159,14 @@ No. It only reads and reports. Your prices are never changed.
 4. The Self-check tab, listing products with missing or wrong product data.
 
 == Changelog ==
+
+= 0.5.0 =
+
+* Track several variants at one URL and compare each with the matching WooCommerce variation.
+* Use the same market price in the overview, filters, product editor and alerts. Show small differences accurately.
+* Exclude preorders, presales and backorders from immediate offers. Add an option to require confirmed stock.
+* Improve price extraction, alert retries, exchange rates, Self-check, error messages and keyboard accessibility. Add Turkish translations.
+* After upgrading, run **Check all now** to refresh old stock readings. Review the selected variation and any foreign market prices for existing variable products.
 
 = 0.4.0 =
 * New: Arabic (العربية) translation, with all six Arabic plural forms. Thanks to SaleemAliMohmmed.

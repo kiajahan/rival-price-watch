@@ -75,7 +75,7 @@ class RPW_Jobs {
 	 *
 	 * @param array<int, array{0: int, 1: string}> $jobs  Pairs of product ID and link hash.
 	 * @param int                                   $delay Seconds before the jobs may run.
-	 * @return int How many were added.
+	 * @return int|false Number added, or false on database failure.
 	 */
 	public static function enqueue_many( array $jobs, $delay = 0 ) {
 		global $wpdb;
@@ -89,7 +89,11 @@ class RPW_Jobs {
 			}
 			if ( $values ) {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- every value is prepared above.
-				$added += (int) $wpdb->query( $wpdb->prepare( 'INSERT IGNORE INTO %i (product_id, link_hash, attempts, available_at, claim) VALUES ', $table ) . implode( ', ', $values ) );
+				$inserted = $wpdb->query( $wpdb->prepare( 'INSERT IGNORE INTO %i (product_id, link_hash, attempts, available_at, claim) VALUES ', $table ) . implode( ', ', $values ) );
+				if ( false === $inserted ) {
+					return false;
+				}
+				$added += (int) $inserted;
 			}
 		}
 		return $added;

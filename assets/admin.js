@@ -127,7 +127,7 @@
 				return;
 			}
 			tbody.appendChild( tpl.content.cloneNode( true ) );
-			tbody.rows[ tbody.rows.length - 1 ].querySelector( 'input' ).focus();
+			tbody.rows[ tbody.rows.length - 1 ].querySelector( 'input[type="url"]' ).focus();
 		}
 		var tester = e.target.closest( '.rpw-test' );
 		if ( tester ) {
@@ -142,7 +142,11 @@
 				row.remove();
 			} else {
 				row.querySelectorAll( 'input, select' ).forEach( function ( i ) {
-					i.value = 'number' === i.type ? '1' : '';
+					if ( 'SELECT' === i.tagName ) {
+						i.selectedIndex = 0;
+					} else {
+						i.value = 'number' === i.type ? '1' : '';
+					}
 				} );
 			}
 		}

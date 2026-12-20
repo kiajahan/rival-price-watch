@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Rival Price Watch 0.3.0\n"
+"Project-Id-Version: Rival Price Watch 0.5.0\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -71,9 +71,6 @@ msgstr "غير مذكور في الصفحة"
 msgid "in stock"
 msgstr "متوفر"
 
-msgid "out of stock"
-msgstr "غير متوفر"
-
 #, php-format
 msgid "Stock: %s"
 msgstr "المخزون: %s"
@@ -85,10 +82,6 @@ msgstr "المنتج في الصفحة: %s"
 #, php-format
 msgid "Read from: %s"
 msgstr "تمت القراءة من: %s"
-
-#, php-format
-msgid "This page lists %d offers or versions. The cheapest one in stock of the first product was used. Fill in \"Variant\" to pick the right one."
-msgstr "تعرض هذه الصفحة %d من العروض أو الإصدارات. استُخدم أرخص عرض متوفر للمنتج الأول. املأ حقل \"النوع\" لاختيار الإصدار الصحيح."
 
 msgid "This page does not describe its versions in a way that can be read, so the variant text could not be checked."
 msgstr "لا تصف هذه الصفحة إصداراتها بطريقة يمكن قراءتها، لذلك تعذّر التحقق من نص النوع."
@@ -135,9 +128,6 @@ msgstr "افحص الكل الآن"
 msgid "Market"
 msgstr "السوق"
 
-msgid "All markets (converted to shop currency)"
-msgstr "كل الأسواق (محوّلة إلى عملة المتجر)"
-
 msgid "Show all products"
 msgstr "عرض كل المنتجات"
 
@@ -155,9 +145,6 @@ msgstr "المنتج"
 
 msgid "Your price"
 msgstr "سعرك"
-
-msgid "Cheapest rival"
-msgstr "أرخص منافس"
 
 msgid "Difference"
 msgstr "الفرق"
@@ -177,10 +164,6 @@ msgstr "افحص الآن"
 #, php-format
 msgid "Rival %s%% cheaper"
 msgstr "المنافس أرخص بنسبة %s%%"
-
-#, php-format
-msgid "You are %s%% cheaper"
-msgstr "أنت أرخص بنسبة %s%%"
 
 msgid "Same price"
 msgstr "السعر نفسه"
@@ -560,9 +543,6 @@ msgstr "اختبار"
 msgid "Price history"
 msgstr "سجل الأسعار"
 
-msgid "Rival Price Watch: these competitor links were not added, because the address is not a valid public web address or its site could not be found right now. Check the address and save again:"
-msgstr "مراقب أسعار المنافسين: لم تُضف روابط المنافسين التالية، لأن العنوان ليس عنوان ويب عامًا صالحًا أو تعذّر الوصول إلى موقعه حاليًا. تحقق من العنوان واحفظ مرة أخرى:"
-
 #, php-format
 msgid "The page could not be read: %s. If this keeps happening, open Tools → Site Health: your server may not be able to reach its own address (the \"loopback request\" test)."
 msgstr "تعذّرت قراءة الصفحة: %s. إذا تكرر ذلك، افتح أدوات ← صحة الموقع: قد لا يستطيع خادمك الوصول إلى عنوانه الخاص (اختبار \"طلب الاسترجاع loopback\")."
@@ -740,3 +720,57 @@ msgstr[2] "مراقب أسعار المنافسين: منافسون أرخص ف�
 msgstr[3] "مراقب أسعار المنافسين: منافسون أرخص في %d منتجات"
 msgstr[4] "مراقب أسعار المنافسين: منافسون أرخص في %d منتجًا"
 msgstr[5] "مراقب أسعار المنافسين: منافسون أرخص في %d منتج"
+
+msgid "Actions"
+msgstr "الإجراءات"
+
+#, php-format
+msgid "Check now: %s"
+msgstr "تحقق الآن: %s"
+
+msgid "(opens in a new tab)"
+msgstr "(يفتح في علامة تبويب جديدة)"
+
+msgid "Both the product name and SKU differ from WooCommerce. Verify the product before comparing prices."
+msgstr "يختلف اسم المنتج ورمز SKU عن بيانات ووكومرس. تحقق من المنتج قبل مقارنة الأسعار."
+
+msgid "unavailable now"
+msgstr "غير متوفر حاليًا"
+
+#, php-format
+msgid "This page lists %d offers or versions. Check the selected offer or fill in \"Variant\" to choose one."
+msgstr "تعرض هذه الصفحة %d من العروض أو الإصدارات. راجع العرض المحدد أو املأ حقل «المتغير» لاختيار أحدها."
+
+msgid "All markets (largest percentage discount first)"
+msgstr "كل الأسواق (أكبر نسبة خصم أولًا)"
+
+msgid "Best rival offer"
+msgstr "أفضل عرض منافس"
+
+#, php-format
+msgid "Rival %s%% more expensive"
+msgstr "المنافس أغلى بنسبة %s%%"
+
+msgid "Choose a matching variation to compare prices."
+msgstr "اختر متغيرًا مطابقًا لمقارنة الأسعار."
+
+msgid "stock unknown"
+msgstr "المخزون غير معروف"
+
+msgid "Availability"
+msgstr "التوفر"
+
+msgid "Compare and alert only when the rival confirms the item is in stock."
+msgstr "قارن الأسعار وأرسل التنبيهات فقط عندما يؤكد المنافس توفر المنتج في المخزون."
+
+msgid "Your variation"
+msgstr "متغير منتجك"
+
+msgid "Auto-match SKU or barcode"
+msgstr "مطابقة تلقائية لرمز SKU أو الباركود"
+
+msgid "Unavailable"
+msgstr "غير متوفر"
+
+msgid "Check the public URLs and your selected variations. Use a different variant hint for each watch of the same URL."
+msgstr "تحقق من الروابط العامة والمتغيرات المحددة. استخدم وصف متغير مختلفًا لكل متابعة للرابط نفسه."

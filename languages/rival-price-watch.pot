@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Rival Price Watch 0.4.0\n"
+"Project-Id-Version: Rival Price Watch 0.5.0\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -70,7 +70,7 @@ msgstr ""
 msgid "in stock"
 msgstr ""
 
-msgid "out of stock"
+msgid "unavailable now"
 msgstr ""
 
 #, php-format
@@ -86,7 +86,7 @@ msgid "Read from: %s"
 msgstr ""
 
 #, php-format
-msgid "This page lists %d offers or versions. The cheapest one in stock of the first product was used. Fill in \"Variant\" to pick the right one."
+msgid "This page lists %d offers or versions. Check the selected offer or fill in \"Variant\" to choose one."
 msgstr ""
 
 msgid "This page does not describe its versions in a way that can be read, so the variant text could not be checked."
@@ -134,7 +134,7 @@ msgstr ""
 msgid "Market"
 msgstr ""
 
-msgid "All markets (converted to shop currency)"
+msgid "All markets (largest percentage discount first)"
 msgstr ""
 
 msgid "Show all products"
@@ -155,7 +155,7 @@ msgstr ""
 msgid "Your price"
 msgstr ""
 
-msgid "Cheapest rival"
+msgid "Best rival offer"
 msgstr ""
 
 msgid "Difference"
@@ -165,6 +165,16 @@ msgid "All rivals"
 msgstr ""
 
 msgid "Last checked"
+msgstr ""
+
+msgid "Actions"
+msgstr ""
+
+#, php-format
+msgid "Check now: %s"
+msgstr ""
+
+msgid "(opens in a new tab)"
 msgstr ""
 
 msgid "Never"
@@ -178,7 +188,7 @@ msgid "Rival %s%% cheaper"
 msgstr ""
 
 #, php-format
-msgid "You are %s%% cheaper"
+msgid "Rival %s%% more expensive"
 msgstr ""
 
 msgid "Same price"
@@ -188,6 +198,12 @@ msgid "not checked yet"
 msgstr ""
 
 msgid "needs an exchange rate"
+msgstr ""
+
+msgid "Choose a matching variation to compare prices."
+msgstr ""
+
+msgid "stock unknown"
 msgstr ""
 
 msgid "no price found"
@@ -219,6 +235,12 @@ msgid "Check prices"
 msgstr ""
 
 msgid "Uses WP-Cron, which runs when someone visits your site. On quiet sites, set up a real server cron job for exact timing."
+msgstr ""
+
+msgid "Availability"
+msgstr ""
+
+msgid "Compare and alert only when the rival confirms the item is in stock."
 msgstr ""
 
 msgid "Email alerts"
@@ -540,6 +562,15 @@ msgstr ""
 msgid "Help: %s"
 msgstr ""
 
+msgid "Your variation"
+msgstr ""
+
+msgid "Auto-match SKU or barcode"
+msgstr ""
+
+msgid "Unavailable"
+msgstr ""
+
 msgid "Match the variant by"
 msgstr ""
 
@@ -558,7 +589,7 @@ msgstr ""
 msgid "Price history"
 msgstr ""
 
-msgid "Rival Price Watch: these competitor links were not added, because the address is not a valid public web address or its site could not be found right now. Check the address and save again:"
+msgid "Check the public URLs and your selected variations. Use a different variant hint for each watch of the same URL."
 msgstr ""
 
 #, php-format
@@ -571,6 +602,9 @@ msgstr ""
 
 #, php-format
 msgid "The page answered with HTTP %d, so visitors and search engines may not see it either."
+msgstr ""
+
+msgid "Both the product name and SKU differ from WooCommerce. Verify the product before comparing prices."
 msgstr ""
 
 msgid "No product data found on the page. Search engines and price-comparison sites cannot read the price. A maintenance or \"coming soon\" page, or a theme that removes WooCommerce's product data, can cause this."

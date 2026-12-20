@@ -22,6 +22,15 @@ defined( 'ABSPATH' ) || exit;
  */
 class RPW_Extractor {
 
+	/** Keep intact script bodies (including legacy wrappers), skip outer HTML comments. */
+	public static function active_markup( $html ) {
+		if ( false === strpos( (string) $html, '<!--' ) ) {
+			return $html;
+		}
+		$clean = preg_replace( '~<script\b[^>]*>.*?</script\s*>(*SKIP)(*F)|<!--.*?-->~is', '', (string) $html );
+		return null === $clean ? '' : $clean;
+	}
+
 	/**
 	 * Extract a price from HTML.
 	 *
@@ -39,6 +48,11 @@ class RPW_Extractor {
 		$result = self::extract_structured( $html, (string) $match, (string) $currency, 'id' === $mode ? 'id' : 'words' );
 		if ( null !== $result['price'] && in_array( $result['currency'], array( 'IRR', 'IRT', null ), true ) ) {
 			$shown = self::shown_iranian_unit( $html, $result['price'] );
+			// A correctly converted visible total supports the original unit.
+			if ( 'IRR' === $result['currency'] && 'IRT' === $shown
+				&& 'IRT' === self::shown_iranian_unit( $html, $result['price'] / 10 ) ) {
+				return $result;
+			}
 			if ( $shown && $shown !== $result['currency'] ) {
 				$result['currency'] = $shown;
 				$result['source']  .= '+unit-from-page';
@@ -62,6 +76,7 @@ class RPW_Extractor {
 		$want = number_format( $price, 0, '.', '' );
 
 		// Visible text only: drop scripts, styles and tags (class names often contain digits).
+		$html = self::active_markup( $html );
 		$text = preg_replace( '#<(script|style|noscript|template)\b[^>]*>.*?</\1>#is', ' ', $html );
 		$text = preg_replace( '/<[^>]*>/', ' ', (string) $text );
 		$text = preg_replace( '/\s+/u', ' ', html_entity_decode( (string) $text, ENT_QUOTES, 'UTF-8' ) );
@@ -376,6 +391,7 @@ class RPW_Extractor {
 	 * @return array<int, array> Offers with price, currency, in_stock, name, sku, gtin, mpn, color, size, url, group.
 	 */
 	public static function jsonld_candidates( $html ) {
+		$html = self::active_markup( $html );
 		$out   = array();
 		$group = 0;
 		if ( ! preg_match_all( '#<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>(.*?)</script>#is', (string) $html, $blocks ) ) {
@@ -475,7 +491,12 @@ class RPW_Extractor {
 			}
 			if ( isset( $data['offers'] ) ) {
 				$g = $group++;
-				foreach ( self::flatten_offers( $data['offers'], array() ) as $offer ) {
+				$offers = self::flatten_offers( $data['offers'], array() );
+				if ( count( $offers ) > 1 ) {
+					// A shared product URL cannot distinguish its variants.
+					$info['url'] = '';
+				}
+				foreach ( $offers as $offer ) {
 					$own_name = $offer['name'];
 					foreach ( $info as $k => $v ) {
 						if ( '' === $offer[ $k ] ) {
@@ -529,6 +550,12 @@ class RPW_Extractor {
 			if ( ! is_array( $offer ) ) {
 				continue;
 			}
+			// Inclusive date-only deadlines. More complex intervals need a site timezone.
+			$until = self::text( $offer['priceValidUntil'] ?? '' );
+			if ( preg_match( '/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/D', $until, $parts )
+				&& ( ! checkdate( (int) $parts[2], (int) $parts[3], (int) $parts[1] ) || $until < gmdate( 'Y-m-d' ) ) ) {
+				continue;
+			}
 			$currency = self::text( $offer['priceCurrency'] ?? '' );
 			$in_stock = isset( $offer['availability'] ) ? self::availability_in_stock( self::text( $offer['availability'] ) ) : null;
 
@@ -542,6 +569,9 @@ class RPW_Extractor {
 			if ( null === $raw && isset( $offer['priceSpecification'] ) && is_array( $offer['priceSpecification'] ) ) {
 				$specs = self::is_list( $offer['priceSpecification'] ) ? $offer['priceSpecification'] : array( $offer['priceSpecification'] );
 				foreach ( $specs as $spec ) {
+					if ( is_array( $spec ) && preg_match( '~(?:^|[/#])StrikethroughPrice$~i', self::text( $spec['priceType'] ?? '' ) ) ) {
+						continue;
+					}
 					if ( is_array( $spec ) && isset( $spec['price'] ) && is_scalar( $spec['price'] ) && '' !== $spec['price'] ) {
 						$raw = $spec['price'];
 						if ( '' === $currency ) {
@@ -636,15 +666,19 @@ class RPW_Extractor {
 
 		$pool = self::one_currency( $pool, $currency );
 
+		$best_rank = -1;
 		foreach ( $pool as $c ) {
-			$better = null === $best['price']
-				|| ( false === $best['in_stock'] && false !== $c['in_stock'] )
-				|| ( ( false !== $c['in_stock'] || false === $best['in_stock'] ) && $c['price'] < $best['price'] );
+			// Prefer a confirmed in-stock offer, then unknown, then unavailable.
+			$rank   = true === $c['in_stock'] ? 2 : ( null === $c['in_stock'] ? 1 : 0 );
+			$better = null === $best['price'] || $rank > $best_rank
+				|| ( $rank === $best_rank && $c['price'] < $best['price'] );
 			if ( $better ) {
+				$best_rank = $rank;
 				$best['price']    = $c['price'];
 				$best['currency'] = $c['currency'];
 				$best['in_stock'] = $c['in_stock'];
 				$best['name']     = $c['name'];
+				$best['offer_sku'] = $c['sku']; // Unlike 'sku', never falls back to GTIN or MPN.
 				$best['sku']      = '' !== $c['sku'] ? $c['sku'] : ( '' !== $c['gtin'] ? $c['gtin'] : $c['mpn'] );
 			}
 		}
@@ -762,7 +796,7 @@ class RPW_Extractor {
 	 * @param string $s Text.
 	 * @return string
 	 */
-	private static function fold( $s ) {
+	public static function fold( $s ) {
 		$s = strtr(
 			trim( (string) $s ),
 			array(
@@ -783,19 +817,14 @@ class RPW_Extractor {
 	 * @return bool|null
 	 */
 	private static function availability_in_stock( $value ) {
-		$v = strtolower( (string) $value );
-		if ( '' === $v ) {
-			return null;
+		$v = strtolower( trim( (string) $value, " /\t\n\r" ) );
+		$v = preg_replace( '~^.*[/#:]~', '', $v );
+		$v = preg_replace( '/[\s_-]+/', '', $v );
+		if ( in_array( $v, array( 'outofstock', 'soldout', 'discontinued', 'preorder', 'presale', 'backorder', 'onbackorder' ), true ) ) {
+			return false;
 		}
-		foreach ( array( 'outofstock', 'soldout', 'discontinued' ) as $no ) {
-			if ( false !== strpos( $v, $no ) ) {
-				return false;
-			}
-		}
-		foreach ( array( 'instock', 'limitedavailability', 'onlineonly', 'instoreonly', 'preorder', 'backorder' ) as $yes ) {
-			if ( false !== strpos( $v, $yes ) ) {
-				return true;
-			}
+		if ( in_array( $v, array( 'instock', 'limitedavailability', 'onlineonly', 'instoreonly' ), true ) ) {
+			return true;
 		}
 		return null;
 	}
@@ -841,6 +870,10 @@ class RPW_Extractor {
 		);
 		// Machine-readable data holding one plain number (".99", "1e3", "-0.5"): read it whole.
 		if ( $machine_form ) {
+			// A spaced sign in a structured amount is ambiguous.
+			if ( preg_match( '/^\s*[-\x{2212}]\s+\d/u', $s ) ) {
+				return null;
+			}
 			$t = str_replace( "\u{2212}", '-', trim( $s ) );
 			if ( preg_match( '/^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/', $t ) ) {
 				return (float) $t;

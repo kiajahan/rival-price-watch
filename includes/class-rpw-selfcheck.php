@@ -43,7 +43,7 @@ class RPW_Selfcheck {
 	 * @param array  $expect What the shop knows about the product:
 	 *                       currency  (string) shop currency code,
 	 *                       prices    (float[]) accepted exact prices (with and without tax),
-	 *                       min, max  (float|null) accepted range (variable products),
+	 *                       min, max  (float|null) accepted range (grouped products),
 	 *                       decimals  (int) price decimals,
 	 *                       in_stock  (bool) stock status in the shop,
 	 *                       name, sku (string) product name and SKU.
@@ -87,6 +87,14 @@ class RPW_Selfcheck {
 
 		if ( 0 !== strpos( $found['source'], 'json-ld' ) ) {
 			$issues[] = array( 'not_jsonld', 'info', array( $found['source'] ) );
+		}
+
+		// A different SKU and name together are evidence of an unrelated item.
+		if ( ! empty( $found['offer_sku'] ) && '' !== $expect['sku'] && '' !== $expect['name'] && '' !== $found['name']
+			&& self::fold( $found['offer_sku'] ) !== self::fold( $expect['sku'] )
+			&& self::fold( $found['name'] ) !== self::fold( $expect['name'] )
+			&& empty( $expect['has_children'] ) ) {
+			$issues[] = array( 'wrong_item', 'warn', array() );
 		}
 
 		// Currency. The extractor reads the unit printed on the page for rial/toman;
@@ -172,6 +180,7 @@ class RPW_Selfcheck {
 	 * @return array{blocks: int, broken: int, products: int, candidates: array}
 	 */
 	public static function scan_jsonld( $html ) {
+		$html = RPW_Extractor::active_markup( $html );
 		$out = array(
 			'blocks'     => 0,
 			'broken'     => 0,
@@ -283,7 +292,9 @@ class RPW_Selfcheck {
 		if ( ! $list && null !== $expect['min'] ) {
 			$list[ number_format( (float) $expect['min'], $d, '.', ',' ) ] = true;
 		}
-		return implode( ' / ', array_keys( $list ) );
+		// Keep the report compact for products with many different variation prices.
+		$values = array_keys( $list );
+		return implode( ' / ', array_slice( $values, 0, 5 ) ) . ( count( $values ) > 5 ? ' …' : '' );
 	}
 
 	/**
@@ -366,10 +377,8 @@ class RPW_Selfcheck {
 					$all = array_merge( $all, array_map( 'floatval', $vp['price'] ) );
 				}
 			}
-			if ( $all ) {
-				$min = min( $all );
-				$max = max( $all );
-			}
+			// Validate against real variation prices, including both display modes.
+			$prices = $all;
 		} elseif ( $product->is_type( 'grouped' ) ) {
 			// WooCommerce publishes the lowest child price (regular or sale, with or without tax).
 			$all = array();
@@ -393,12 +402,13 @@ class RPW_Selfcheck {
 			$prices[] = (float) wc_get_price_excluding_tax( $product );
 		}
 		return array(
+			'has_children' => $product->is_type( 'variable' ) || $product->is_type( 'grouped' ),
 			'currency' => RPW_Currency::shop(),
 			'prices'   => array_values( array_unique( $prices ) ),
 			'min'      => $min,
 			'max'      => $max,
 			'decimals' => wc_get_price_decimals(),
-			'in_stock' => $product->is_in_stock(),
+			'in_stock' => 'instock' === $product->get_stock_status(),
 			'name'     => $product->get_name(),
 			'sku'      => (string) $product->get_sku(),
 		);
@@ -519,6 +529,8 @@ class RPW_Selfcheck {
 				}
 				/* translators: %d: HTTP status code. */
 				return sprintf( __( 'The page answered with HTTP %d, so visitors and search engines may not see it either.', 'rival-price-watch' ), $code );
+			case 'wrong_item':
+				return __( 'Both the product name and SKU differ from WooCommerce. Verify the product before comparing prices.', 'rival-price-watch' );
 			case 'no_data':
 				return __( 'No product data found on the page. Search engines and price-comparison sites cannot read the price. A maintenance or "coming soon" page, or a theme that removes WooCommerce\'s product data, can cause this.', 'rival-price-watch' );
 			case 'no_price':
