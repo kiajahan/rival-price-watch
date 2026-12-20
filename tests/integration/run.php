@@ -1176,13 +1176,13 @@ try {
 	rpw_eq( '', $l30[0]['watch_id'] ?? null, 'the original watch keeps the URL identity' );
 	$w30 = $l30[1]['watch_id'] ?? '';
 	rpw_eq( 1, preg_match( '/^[a-f0-9]{32}$/D', $w30 ), 'the second watch gets its own ID' );
-	rpw_eq( '95', (string) ( RPW_DB::history( $p30, $l30[0] )[0]->price ?? '' ), 'the original watch keeps its history' );
+	rpw_eq( 95.0, (float) ( RPW_DB::history( $p30, $l30[0] )[0]->price ?? 0 ), 'the original watch keeps its history' );
 	rpw_eq( 'changed', RPW_DB::latest_for_product( $p30 )[ $hmu ]->status ?? null, 'and its new hint is recorded as a settings change' );
 
 	RPW_Checker::check_product( $p30 );
 	$latest30 = RPW_DB::latest_for_product( $p30 );
-	rpw_eq( '90', (string) ( $latest30[ $hmu ]->price ?? '' ), 'the red watch reads the red offer' );
-	rpw_eq( '80', (string) ( $latest30[ $w30 ]->price ?? '' ), 'the blue watch reads the blue offer' );
+	rpw_eq( 90.0, (float) ( $latest30[ $hmu ]->price ?? 0 ), 'the red watch reads the red offer' );
+	rpw_eq( 80.0, (float) ( $latest30[ $w30 ]->price ?? 0 ), 'the blue watch reads the blue offer' );
 	rpw_eq( 2, count( RPW_Checker::markets( $p30 ) ), 'each watch is its own comparison' );
 	rpw_eq( true, null !== RPW_Checker::link_by_hash( $p30, $w30 ), 'a queued job can find the second watch by its ID' );
 
@@ -1195,7 +1195,7 @@ try {
 	);
 	$l30 = RPW_Settings::links( $p30 );
 	rpw_eq( array( $w30, '' ), wp_list_pluck( $l30, 'watch_id' ), 'reordered rows keep their IDs' );
-	rpw_eq( '80', (string) ( RPW_DB::latest_for_product( $p30 )[ $w30 ]->price ?? '' ), 'and their history' );
+	rpw_eq( 80.0, (float) ( RPW_DB::latest_for_product( $p30 )[ $w30 ]->price ?? 0 ), 'and their history' );
 
 	$save_rows(
 		$p30,
