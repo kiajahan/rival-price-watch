@@ -82,3 +82,18 @@ jobs:
           wp plugin is-active rival-price-watch || { echo "Rival Price Watch is not active"; exit 1; }
       - name: Queue, retries, alert emails, upgrade
         run: php tests/integration/run.php /tmp/wordpress/wp-load.php
+      - name: Plugin Check on the shipped files
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p /tmp/shipped
+          git archive --prefix=rival-price-watch/ HEAD LICENSE readme.txt rival-price-watch.php uninstall.php assets includes languages | tar -x -C /tmp/shipped
+          cd /tmp/wordpress
+          wp plugin install plugin-check
+          wp plugin activate plugin-check --context=cli
+          wp transient delete _wc_activation_redirect || true
+          # Plugin Check exits with 0 even when it finds errors, so look at its output: a clean result is exactly [].
+          # load_plugin_textdomain() is ignored on purpose: it loads the translations bundled with the plugin.
+          wp plugin check /tmp/shipped/rival-price-watch --format=strict-json --fields=file,line,type,code,message \
+            --ignore-codes=PluginCheck.CodeAnalysis.DiscouragedFunctions.load_plugin_textdomainFound > /tmp/plugin-check.json
+          cat /tmp/plugin-check.json
+          [ "$(tr -d '[:space:]' < /tmp/plugin-check.json)" = "[]" ] || { echo "::error::Plugin Check found problems, or did not run"; exit 1; }

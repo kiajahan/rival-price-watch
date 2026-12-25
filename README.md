@@ -35,7 +35,9 @@ Track competitor prices for your WooCommerce products. Paste the link of the sam
 
 ## Install
 
-Download the latest release zip (or the plugin from wordpress.org once published), then in WordPress go to **Plugins → Add New → Upload Plugin**. WooCommerce must be active. Open **WooCommerce → Rival Prices**.
+Download `rival-price-watch-<version>.zip` from the [latest release](https://github.com/kiajahan/rival-price-watch/releases/latest), then in WordPress go to **Plugins → Add New → Upload Plugin**. WooCommerce must be active. Open **WooCommerce → Rival Prices**.
+
+What changed in each version: [releases](https://github.com/kiajahan/rival-price-watch/releases), or the full changelog at the end of [readme.txt](readme.txt).
 
 ## Development
 
@@ -61,7 +63,7 @@ Run the integration tests (queue, retries, alert emails, upgrades, several watch
 php tests/integration/run.php /path/to/wordpress/wp-load.php
 ```
 
-Both sets run on every push in GitHub Actions (`.github/workflows/tests.yml`).
+Both sets run on every push in GitHub Actions (`.github/workflows/tests.yml`), together with the official [Plugin Check](https://wordpress.org/plugins/plugin-check/) on the files that ship in the zip.
 
 Rebuild translations after changing strings:
 
@@ -79,4 +81,4 @@ Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT
 
 ## License
 
-GPLv2 or later. See `readme.txt` for the WordPress.org readme.
+GPLv2 or later. `readme.txt` is the plugin's readme in the WordPress format.
