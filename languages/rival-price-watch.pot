@@ -702,6 +702,10 @@ msgstr ""
 msgid "What was found"
 msgstr ""
 
+#, php-format
+msgid "Check again: %s"
+msgstr ""
+
 msgid "View page"
 msgstr ""
 

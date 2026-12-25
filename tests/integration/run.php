@@ -1071,12 +1071,26 @@ try {
 	rpw_eq( array( 'fetch' ), array_column( $r['issues'], 0 ), 'connection error reported' );
 	rpw_eq( true, false !== strpos( RPW_Selfcheck::message( $r['issues'][0] ), 'Site Health' ), 'connection error points to Site Health' );
 
-	$sc_table = static function () use ( $psc ) {
+	$sc_html  = '';
+	$sc_table = static function () use ( $psc, &$sc_html ) {
 		ob_start();
 		RPW_Selfcheck::render();
-		return false !== strpos( (string) ob_get_clean(), 'data-product="' . $psc . '"' );
+		$sc_html = (string) ob_get_clean();
+		return false !== strpos( $sc_html, 'data-product="' . $psc . '"' );
 	};
 	rpw_eq( true, $sc_table(), 'a problem is listed on the Self-check tab' );
+	rpw_eq( true, false !== strpos( $sc_html, 'aria-label="' . esc_attr( sprintf( __( 'Check again: %s', 'rival-price-watch' ), get_the_title( $psc ) ) ) . '"' ), 'the "Check again" button names its product' ); // phpcs:ignore WordPress.WP.I18n.MissingTranslatorsComment
+	ob_start();
+	RPW_Metabox::render( get_post( $psc ) );
+	$box_html = (string) ob_get_clean();
+	foreach ( array( 'Self-check tab' => $sc_html, 'product box' => $box_html ) as $where => $markup ) {
+		preg_match_all( '#<th\b([^>]*)>(.*?)</th>#s', $markup, $ths, PREG_SET_ORDER );
+		$bad = 0;
+		foreach ( $ths as $th ) {
+			$bad += ( false === strpos( $th[1], 'scope="col"' ) || '' === trim( wp_strip_all_tags( $th[2] ) ) ) ? 1 : 0;
+		}
+		rpw_eq( array( true, 0 ), array( count( $ths ) > 0, $bad ), $where . ': every column header has a scope and a text' );
+	}
 	$sc_draft = wc_get_product( $psc );
 	$sc_draft->set_status( 'draft' );
 	$sc_draft->save();

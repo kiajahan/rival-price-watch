@@ -218,6 +218,7 @@ return ['domain'=>'rival-price-watch','plural-forms'=>'nplurals=6; plural=(n==0 
 'Nothing to show here.'=>'لا يوجد ما يُعرض هنا.',
 'Result'=>'النتيجة',
 'What was found'=>'ما تم العثور عليه',
+'Check again: %s'=>'افحص مرة أخرى: %s',
 'View page'=>'عرض الصفحة',
 'Price, currency and stock in the product data match your shop.'=>'السعر والعملة والمخزون في بيانات المنتج مطابقة لمتجرك.',
 'Read: %1$s (from %2$s)'=>'تمت القراءة: %1$s (من %2$s)',

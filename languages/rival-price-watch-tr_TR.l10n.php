@@ -218,6 +218,7 @@ return ['domain'=>'rival-price-watch','plural-forms'=>'nplurals=2; plural=(n != 
 'Nothing to show here.'=>'Burada gösterilecek bir şey yok.',
 'Result'=>'Sonuç',
 'What was found'=>'Bulgular',
+'Check again: %s'=>'Tekrar kontrol et: %s',
 'View page'=>'Sayfayı görüntüle',
 'Price, currency and stock in the product data match your shop.'=>'Ürün verilerindeki fiyat, para birimi ve stok durumu mağazanızla eşleşiyor.',
 'Read: %1$s (from %2$s)'=>'Okunan değer: %1$s (kaynak: %2$s)',

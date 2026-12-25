@@ -355,5 +355,34 @@ rpw_eq( 0.5, RPW_Extractor::normalize_number( '0.500' ), '"0.500" is a half, not
 rpw_eq( 0.925, RPW_Extractor::normalize_number( '0,925 KWD' ), '"0,925" is a decimal' );
 rpw_eq( 1105.0, RPW_Extractor::normalize_number( '1,105' ), '"1,105" is still thousands' );
 
+// Every schema.org availability value, written in the ways pages use.
+$stock = array(
+	'InStock'             => true,
+	'LimitedAvailability' => true,
+	'OnlineOnly'          => true,
+	'InStoreOnly'         => true,
+	'OutOfStock'          => false,
+	'SoldOut'             => false,
+	'Discontinued'        => false,
+	'PreOrder'            => false,
+	'PreSale'             => false,
+	'BackOrder'           => false,
+	'MadeToOrder'         => null,
+	'Reserved'            => null,
+	'NoSuchValue'         => null,
+	''                    => null,
+);
+foreach ( $stock as $value => $want ) {
+	foreach ( array( 'https://schema.org/', 'http://schema.org/', '' ) as $prefix ) {
+		$offer = array( 'price' => '5', 'priceCurrency' => 'USD', 'availability' => $prefix . $value );
+		$r     = RPW_Extractor::extract( '<script type="application/ld+json">' . json_encode( array( '@type' => 'Product', 'offers' => $offer ) ) . '</script>' );
+		rpw_eq( $want, $r['in_stock'], 'availability "' . $prefix . $value . '"' );
+		$r = RPW_Extractor::extract( '<div itemscope><meta itemprop="price" content="5"><link itemprop="availability" href="' . $prefix . $value . '"></div>' );
+		rpw_eq( $want, $r['in_stock'], 'availability "' . $prefix . $value . '" in microdata' );
+	}
+}
+$r = RPW_Extractor::extract( '<script type="application/ld+json">{"@type":"Product","offers":{"price":"5","priceCurrency":"USD"}}</script>' );
+rpw_eq( null, $r['in_stock'], 'no availability on the page: unknown' );
+
 echo "\n{$count} checks, {$failures} failed\n";
 exit( $failures ? 1 : 0 );
