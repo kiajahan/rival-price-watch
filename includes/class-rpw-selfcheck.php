@@ -682,15 +682,19 @@ class RPW_Selfcheck {
 				<table class="widefat striped rpw-table rpw-sc-table">
 					<thead>
 						<tr>
-							<th><?php esc_html_e( 'Product', 'rival-price-watch' ); ?></th>
-							<th><?php esc_html_e( 'Result', 'rival-price-watch' ); ?></th>
-							<th><?php esc_html_e( 'What was found', 'rival-price-watch' ); ?></th>
-							<th><?php esc_html_e( 'Last checked', 'rival-price-watch' ); ?></th>
-							<th></th>
+							<th scope="col"><?php esc_html_e( 'Product', 'rival-price-watch' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'Result', 'rival-price-watch' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'What was found', 'rival-price-watch' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'Last checked', 'rival-price-watch' ); ?></th>
+							<th scope="col"><span class="screen-reader-text"><?php esc_html_e( 'Actions', 'rival-price-watch' ); ?></span></th>
 						</tr>
 					</thead>
 					<tbody>
 					<?php foreach ( $rows as $pid => $r ) : ?>
+						<?php
+						/* translators: %s: product name. */
+						$again_label = sprintf( __( 'Check again: %s', 'rival-price-watch' ), get_the_title( $pid ) );
+						?>
 						<tr>
 							<td>
 								<a href="<?php echo esc_url( get_edit_post_link( $pid ) ); ?>"><strong><?php echo esc_html( get_the_title( $pid ) ); ?></strong></a><br>
@@ -717,7 +721,7 @@ class RPW_Selfcheck {
 								<?php endif; ?>
 							</td>
 							<td><?php echo esc_html( RPW_Admin::ago( gmdate( 'Y-m-d H:i:s', (int) $r['time'] ) ) ); ?></td>
-							<td><button type="button" class="button button-small rpw-sc-again" data-product="<?php echo esc_attr( $pid ); ?>"><?php esc_html_e( 'Check again', 'rival-price-watch' ); ?></button></td>
+							<td><button type="button" class="button button-small rpw-sc-again" aria-label="<?php echo esc_attr( $again_label ); ?>" data-product="<?php echo esc_attr( $pid ); ?>"><?php esc_html_e( 'Check again', 'rival-price-watch' ); ?></button></td>
 						</tr>
 					<?php endforeach; ?>
 					</tbody>

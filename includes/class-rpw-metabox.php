@@ -49,12 +49,12 @@ class RPW_Metabox {
 		<table class="rpw-links widefat">
 			<thead>
 				<tr>
-					<th><?php esc_html_e( 'Competitor product link', 'rival-price-watch' ); ?></th>
-					<th><?php esc_html_e( 'Name (optional)', 'rival-price-watch' ); ?></th>
-					<th><?php esc_html_e( 'Variant (optional)', 'rival-price-watch' ); ?> <?php self::help_button( 'variant', __( 'Variant (optional)', 'rival-price-watch' ) ); ?></th>
-					<th><?php esc_html_e( 'Currency', 'rival-price-watch' ); ?> <?php self::help_button( 'currency', __( 'Currency', 'rival-price-watch' ) ); ?></th>
-					<th><?php esc_html_e( 'Price × ', 'rival-price-watch' ); ?> <?php self::help_button( 'factor', __( 'Price × ', 'rival-price-watch' ) ); ?></th>
-					<th></th>
+					<th scope="col"><?php esc_html_e( 'Competitor product link', 'rival-price-watch' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Name (optional)', 'rival-price-watch' ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Variant (optional)', 'rival-price-watch' ); ?> <?php self::help_button( 'variant', __( 'Variant (optional)', 'rival-price-watch' ) ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Currency', 'rival-price-watch' ); ?> <?php self::help_button( 'currency', __( 'Currency', 'rival-price-watch' ) ); ?></th>
+					<th scope="col"><?php esc_html_e( 'Price × ', 'rival-price-watch' ); ?> <?php self::help_button( 'factor', __( 'Price × ', 'rival-price-watch' ) ); ?></th>
+					<th scope="col"><span class="screen-reader-text"><?php esc_html_e( 'Actions', 'rival-price-watch' ); ?></span></th>
 				</tr>
 			</thead>
 			<tbody>

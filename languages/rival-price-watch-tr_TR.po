@@ -675,6 +675,10 @@ msgstr "Okunan değer: %1$s (kaynak: %2$s)"
 msgid "Check again"
 msgstr "Tekrar kontrol et"
 
+#, php-format
+msgid "Check again: %s"
+msgstr "Tekrar kontrol et: %s"
+
 msgid "Problem"
 msgstr "Sorun"
 

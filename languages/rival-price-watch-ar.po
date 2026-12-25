@@ -663,6 +663,10 @@ msgstr "تمت القراءة: %1$s (من %2$s)"
 msgid "Check again"
 msgstr "افحص مرة أخرى"
 
+#, php-format
+msgid "Check again: %s"
+msgstr "افحص مرة أخرى: %s"
+
 msgid "Problem"
 msgstr "مشكلة"
 

@@ -703,6 +703,10 @@ msgstr "نتیجه"
 msgid "What was found"
 msgstr "آنچه پیدا شد"
 
+#, php-format
+msgid "Check again: %s"
+msgstr "بررسی دوباره: %s"
+
 msgid "View page"
 msgstr "دیدن صفحه"
 
