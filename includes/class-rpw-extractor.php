@@ -24,11 +24,98 @@ class RPW_Extractor {
 
 	/** Keep intact script bodies (including legacy wrappers), skip outer HTML comments. */
 	public static function active_markup( $html ) {
-		if ( false === strpos( (string) $html, '<!--' ) ) {
+		$html = (string) $html;
+		return false === strpos( $html, '<!--' ) ? $html : self::without( $html, '<!--|<script\b[^>]*>', array( '<!--' ) );
+	}
+
+	/**
+	 * Remove comments or whole elements from HTML.
+	 *
+	 * Goes from one opening mark to its end instead of using one pattern for the whole
+	 * element: on a script of about 1 MB such a pattern hits PHP's regex limit and fails.
+	 * An element or comment that never ends is left as it is.
+	 *
+	 * @param string   $html  HTML.
+	 * @param string   $open  Pattern of the opening marks.
+	 * @param string[] $drop  What to remove: tag names, or '<!--' for comments. Others are kept whole.
+	 * @return string
+	 */
+	private static function without( $html, $open, array $drop ) {
+		$out   = '';
+		$from  = 0; // Start of the text not copied yet.
+		$pos   = 0;
+		$never = array(); // Marks with no end in the rest of the page.
+		while ( preg_match( '~' . $open . '~i', $html, $m, PREG_OFFSET_CAPTURE, $pos ) ) {
+			$start = $m[0][1];
+			$pos   = $start + strlen( $m[0][0] );
+			$name  = '<!--' === $m[0][0] ? '<!--' : strtolower( substr( $m[0][0], 1, strcspn( $m[0][0], " \t\r\n\f/>", 1 ) ) );
+			if ( isset( $never[ $name ] ) ) {
+				continue;
+			}
+			if ( ! preg_match( '<!--' === $name ? '~-->~' : '~</' . $name . '\s*>~i', $html, $end, PREG_OFFSET_CAPTURE, $pos ) ) {
+				$never[ $name ] = true;
+				continue;
+			}
+			$pos = $end[0][1] + strlen( $end[0][0] );
+			if ( in_array( $name, $drop, true ) ) {
+				$out .= substr( $html, $from, $start - $from ) . ( '<!--' === $name ? '' : ' ' );
+				$from = $pos;
+			}
+		}
+		return $out . substr( $html, $from );
+	}
+
+	/**
+	 * Convert a page to UTF-8 when only the HTTP header names its charset.
+	 * A charset named in the page itself is handled while reading.
+	 *
+	 * @param string $html         Page HTML.
+	 * @param mixed  $content_type Content-Type response header.
+	 * @return string
+	 */
+	public static function declare_charset( $html, $content_type ) {
+		$html = (string) $html;
+		if ( ! is_string( $content_type ) || '' !== self::charset( $html )
+			|| ! preg_match( '/charset\s*=\s*["\']?\s*([a-z0-9_:.\-]+)/i', $content_type, $m ) ) {
 			return $html;
 		}
-		$clean = preg_replace( '~<script\b[^>]*>.*?</script\s*>(*SKIP)(*F)|<!--.*?-->~is', '', (string) $html );
-		return null === $clean ? '' : $clean;
+		return self::utf8( $html, $m[1] );
+	}
+
+	/**
+	 * The charset a page names in its own meta tags.
+	 *
+	 * @param string $html Page HTML.
+	 * @return string '' when it names none.
+	 */
+	private static function charset( $html ) {
+		return preg_match( '/<meta\b[^>]*charset\s*=\s*["\']?\s*([a-z0-9_:.\-]+)/i', (string) $html, $m ) ? $m[1] : '';
+	}
+
+	/**
+	 * Text as valid UTF-8. Text that is already valid is returned as it is; bytes that
+	 * cannot be converted become the replacement character, so one of them never hides a price.
+	 *
+	 * @param string $text    Text.
+	 * @param string $charset Charset the page names, or ''.
+	 * @return string
+	 */
+	private static function utf8( $text, $charset ) {
+		if ( preg_match( '//u', $text ) ) {
+			return $text;
+		}
+		$charset = strtolower( $charset );
+		if ( in_array( $charset, array( 'iso-8859-1', 'latin1', 'us-ascii' ), true ) ) {
+			$charset = 'windows-1252'; // What browsers use for these names.
+		}
+		if ( '' !== $charset && 0 !== strpos( $charset, 'utf' ) ) {
+			// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- an unknown charset name only means: use the fallback below.
+			$converted = function_exists( 'iconv' ) ? @iconv( $charset, 'UTF-8', $text ) : false;
+			if ( is_string( $converted ) && '' !== $converted ) {
+				return $converted;
+			}
+		}
+		return htmlspecialchars_decode( htmlspecialchars( $text, ENT_NOQUOTES | ENT_SUBSTITUTE, 'UTF-8' ), ENT_NOQUOTES );
 	}
 
 	/**
@@ -76,8 +163,8 @@ class RPW_Extractor {
 		$want = number_format( $price, 0, '.', '' );
 
 		// Visible text only: drop scripts, styles and tags (class names often contain digits).
-		$html = self::active_markup( $html );
-		$text = preg_replace( '#<(script|style|noscript|template)\b[^>]*>.*?</\1>#is', ' ', $html );
+		$html = self::utf8( self::active_markup( $html ), self::charset( $html ) );
+		$text = self::without( $html, '<(?:script|style|noscript|template)\b[^>]*>', array( 'script', 'style', 'noscript', 'template' ) );
 		$text = preg_replace( '/<[^>]*>/', ' ', (string) $text );
 		$text = preg_replace( '/\s+/u', ' ', html_entity_decode( (string) $text, ENT_QUOTES, 'UTF-8' ) );
 
@@ -391,25 +478,63 @@ class RPW_Extractor {
 	 * @return array<int, array> Offers with price, currency, in_stock, name, sku, gtin, mpn, color, size, url, group.
 	 */
 	public static function jsonld_candidates( $html ) {
-		$html = self::active_markup( $html );
 		$out   = array();
 		$group = 0;
-		if ( ! preg_match_all( '#<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>(.*?)</script>#is', (string) $html, $blocks ) ) {
-			return $out;
-		}
-		foreach ( $blocks[1] as $json ) {
-			$json = trim( $json );
-			// Some sites wrap JSON-LD in HTML comments or CDATA.
-			$json = preg_replace( '#^(<!--|/\*<!\[CDATA\[\*/|<!\[CDATA\[)|(-->|/\*\]\]>\*/|\]\]>)$#', '', $json );
-			$data = json_decode( trim( (string) $json ), true );
-			if ( null === $data ) {
-				$data = json_decode( html_entity_decode( trim( (string) $json ), ENT_QUOTES, 'UTF-8' ), true );
-			}
+		foreach ( self::jsonld_blocks( $html ) as $data ) {
 			if ( null !== $data ) {
 				self::walk( $data, $out, $group, array(), 0 );
 			}
 		}
 		return $out;
+	}
+
+	/**
+	 * Every JSON-LD block of a page, decoded.
+	 *
+	 * @param string $html Page HTML.
+	 * @return array<int, mixed> Decoded data, or null for a block that is not valid JSON. Empty blocks are left out.
+	 */
+	public static function jsonld_blocks( $html ) {
+		$charset = self::charset( $html );
+		$html    = self::active_markup( $html );
+		$out     = array();
+		$pos     = 0;
+		while ( preg_match( '#<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>#i', $html, $m, PREG_OFFSET_CAPTURE, $pos ) ) {
+			$pos = $m[0][1] + strlen( $m[0][0] );
+			if ( ! preg_match( '#</script\s*>#i', $html, $end, PREG_OFFSET_CAPTURE, $pos ) ) {
+				break;
+			}
+			$json = self::utf8( trim( substr( $html, $pos, $end[0][1] - $pos ) ), $charset );
+			$pos  = $end[0][1];
+			// Some sites wrap JSON-LD in HTML comments or CDATA.
+			$json = trim( (string) preg_replace( '#^(<!--|/\*<!\[CDATA\[\*/|<!\[CDATA\[)|(-->|/\*\]\]>\*/|\]\]>)$#', '', $json ) );
+			if ( '' === $json ) {
+				continue;
+			}
+			$data = json_decode( $json, true );
+			if ( null === $data ) {
+				$data = json_decode( html_entity_decode( $json, ENT_QUOTES, 'UTF-8' ), true );
+			}
+			$out[] = $data;
+		}
+		return $out;
+	}
+
+	/**
+	 * Does a JSON-LD node describe a product? The type may be a full address
+	 * ("http://schema.org/Product").
+	 *
+	 * @param array $node JSON-LD node.
+	 * @return bool
+	 */
+	public static function is_product( array $node ) {
+		foreach ( array_filter( (array) ( $node['@type'] ?? array() ), 'is_scalar' ) as $type ) {
+			$type = strtolower( (string) preg_replace( '~^(?:https?://schema\.org/|schema:)~i', '', trim( (string) $type ) ) );
+			if ( in_array( $type, array( 'product', 'productgroup', 'individualproduct', 'productmodel' ), true ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -480,9 +605,7 @@ class RPW_Extractor {
 			self::walk( $data['@graph'], $out, $group, $inherit, $depth + 1 );
 		}
 
-		$types = isset( $data['@type'] ) ? (array) $data['@type'] : array();
-		$types = array_map( 'strtolower', array_map( 'strval', array_filter( $types, 'is_scalar' ) ) );
-		if ( array_intersect( $types, array( 'product', 'productgroup', 'individualproduct', 'productmodel' ) ) ) {
+		if ( self::is_product( $data ) ) {
 			$info = self::identity( $data );
 			foreach ( $inherit as $k => $v ) {
 				if ( '' === $info[ $k ] ) {
@@ -902,6 +1025,7 @@ class RPW_Extractor {
 		$has_comma = false !== strpos( $n, ',' );
 		$has_dot   = false !== strpos( $n, '.' );
 
+		// A number that starts with zero ("0,925") has no thousands separator.
 		if ( $has_comma && $has_dot ) {
 			// The separator that comes last is the decimal point.
 			if ( strrpos( $n, ',' ) > strrpos( $n, '.' ) ) {
@@ -911,11 +1035,11 @@ class RPW_Extractor {
 				$n = str_replace( ',', '', $n );
 			}
 		} elseif ( $has_comma ) {
-			$n = preg_match( '/^\d{1,3}(,\d{3})+$/', $n ) ? str_replace( ',', '', $n ) : str_replace( ',', '.', $n );
+			$n = preg_match( '/^[1-9]\d{0,2}(,\d{3})+$/', $n ) ? str_replace( ',', '', $n ) : str_replace( ',', '.', $n );
 		} elseif ( $has_dot ) {
 			// "1.299.000" is always thousands. A single dot ("1.234") is thousands in text
 			// written for people, but a decimal point in machine-readable data (1.234 KWD).
-			if ( preg_match( '/^\d{1,3}(\.\d{3})+$/', $n ) && ( ! $machine_form || substr_count( $n, '.' ) > 1 ) ) {
+			if ( preg_match( '/^[1-9]\d{0,2}(\.\d{3})+$/', $n ) && ( ! $machine_form || substr_count( $n, '.' ) > 1 ) ) {
 				$n = str_replace( '.', '', $n );
 			}
 		}

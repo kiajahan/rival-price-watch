@@ -485,6 +485,51 @@ try {
 	$own_part = preg_match( '/' . preg_quote( $own->get_name(), '/' ) . ': ([^,]+),/u', $msg, $mm ) ? $mm[1] : '';
 	rpw_eq( true, false !== strpos( $own_part, '95' ) && false === strpos( $own_part, '90' ), 'with the current own price, not the one from when it was queued' );
 
+	// A site that sends every email as HTML: names are escaped, lines stay apart.
+	$rpw_html_mail = static function () {
+		return 'text/html';
+	};
+	add_filter( 'wp_mail_content_type', $rpw_html_mail );
+	$own->set_name( 'RPW cable <b>2m</b> & plug' );
+	$own->save();
+	$rpw_pages[ $base . 'al' ] = rpw_page( 65, $shop );
+	RPW_Checker::check_product( $p7 );
+	remove_filter( 'wp_mail_content_type', $rpw_html_mail );
+	$msg = (string) ( end( $rpw_mails )['message'] ?? '' );
+	rpw_eq( true, false !== strpos( $msg, '65' ) && false !== strpos( $msg, '<br' ), 'HTML mail: line breaks are kept' );
+	rpw_eq( false, strpos( $msg, '<b>' ), 'HTML mail: a product name cannot add HTML' );
+	$rpw_pages[ $base . 'al' ] = rpw_page( 60, $shop );
+	RPW_Checker::check_product( $p7 );
+	$msg = (string) ( end( $rpw_mails )['message'] ?? '' );
+	rpw_eq( true, false !== strpos( $msg, '60' ) && false === strpos( $msg, '<br' ) && false === strpos( $msg, '&amp;' ), 'plain mail: nothing is escaped' );
+
+	// A copy of a product keeps the links, but not the alert records or the Self-check result.
+	require_once WP_PLUGIN_DIR . '/woocommerce/includes/admin/class-wc-admin-duplicate-product.php';
+	update_post_meta( $p7, '_rpw_pending', array( 'USD' => array( 'key' => 'x' ) ) );
+	update_post_meta( $p7, RPW_Selfcheck::META, array( 'status' => 'error' ) );
+	$copy      = ( new WC_Admin_Duplicate_Product() )->product_duplicate( wc_get_product( $p7 ) )->get_id();
+	$created[] = $copy;
+	rpw_eq( 1, count( RPW_Settings::links( $copy ) ), 'duplicated product: links are copied' );
+	rpw_eq( '', get_post_meta( $copy, '_rpw_alerted', true ), 'duplicated product: "already emailed" is not copied' );
+	rpw_eq( '', get_post_meta( $copy, '_rpw_pending', true ), 'duplicated product: waiting alerts are not copied' );
+	rpw_eq( '', get_post_meta( $copy, RPW_Selfcheck::META, true ), 'duplicated product: the Self-check result is not copied' );
+	delete_post_meta( $p7, '_rpw_pending' );
+	delete_post_meta( $p7, RPW_Selfcheck::META );
+
+	// A product scheduled for later is watched like a draft.
+	wp_update_post(
+		array(
+			'ID'            => $copy,
+			'post_status'   => 'future',
+			'post_date'     => gmdate( 'Y-m-d H:i:s', time() + WEEK_IN_SECONDS ),
+			'post_date_gmt' => gmdate( 'Y-m-d H:i:s', time() + WEEK_IN_SECONDS ),
+			'edit_date'     => true,
+		)
+	);
+	rpw_eq( 'future', get_post_status( $copy ), 'the copy is scheduled' );
+	rpw_eq( true, in_array( $copy, RPW_Checker::watched_products(), true ), 'a scheduled product is checked' );
+	rpw_eq( true, isset( RPW_Checker::index()[ $copy ] ), 'and shown in the overview' );
+
 	// ----------------------------- 6d. a page that states no currency.
 	echo "\n# Strict currency: unknown currency is never compared\n";
 	$p8                        = rpw_product( 100, array( $base . 'nc' ) );
@@ -1026,10 +1071,17 @@ try {
 	rpw_eq( array( 'fetch' ), array_column( $r['issues'], 0 ), 'connection error reported' );
 	rpw_eq( true, false !== strpos( RPW_Selfcheck::message( $r['issues'][0] ), 'Site Health' ), 'connection error points to Site Health' );
 
+	$sc_table = static function () use ( $psc ) {
+		ob_start();
+		RPW_Selfcheck::render();
+		return false !== strpos( (string) ob_get_clean(), 'data-product="' . $psc . '"' );
+	};
+	rpw_eq( true, $sc_table(), 'a problem is listed on the Self-check tab' );
 	$sc_draft = wc_get_product( $psc );
 	$sc_draft->set_status( 'draft' );
 	$sc_draft->save();
 	rpw_eq( null, RPW_Selfcheck::check( $psc ), 'a draft is not checked' );
+	rpw_eq( false, $sc_table(), 'and its old result is no longer listed' );
 	remove_filter( 'pre_http_request', $sc_fake, 1 );
 
 	// ------------------------------------------------ 7. overview index.

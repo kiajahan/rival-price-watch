@@ -180,32 +180,19 @@ class RPW_Selfcheck {
 	 * @return array{blocks: int, broken: int, products: int, candidates: array}
 	 */
 	public static function scan_jsonld( $html ) {
-		$html = RPW_Extractor::active_markup( $html );
-		$out = array(
-			'blocks'     => 0,
+		$blocks = RPW_Extractor::jsonld_blocks( $html );
+		$out    = array(
+			'blocks'     => count( $blocks ),
 			'broken'     => 0,
 			'products'   => 0,
 			'candidates' => RPW_Extractor::jsonld_candidates( $html ),
 		);
-		if ( ! preg_match_all( '#<script\b[^>]*type\s*=\s*["\']?application/ld\+json["\']?[^>]*>(.*?)</script>#is', $html, $blocks ) ) {
-			return $out;
-		}
-		foreach ( $blocks[1] as $json ) {
-			++$out['blocks'];
-			$json = trim( $json );
-			$json = trim( (string) preg_replace( '#^(<!--|/\*<!\[CDATA\[\*/|<!\[CDATA\[)|(-->|/\*\]\]>\*/|\]\]>)$#', '', $json ) );
-			if ( '' === $json ) {
-				continue;
-			}
-			$data = json_decode( $json, true );
-			if ( null === $data ) {
-				$data = json_decode( html_entity_decode( $json, ENT_QUOTES, 'UTF-8' ), true );
-			}
+		foreach ( $blocks as $data ) {
 			if ( null === $data ) {
 				++$out['broken'];
-				continue;
+			} else {
+				$out['products'] += self::count_products( $data, 0 );
 			}
-			$out['products'] += self::count_products( $data, 0 );
 		}
 		return $out;
 	}
@@ -221,11 +208,7 @@ class RPW_Selfcheck {
 		if ( ! is_array( $data ) || $depth > 8 ) {
 			return 0;
 		}
-		$n     = 0;
-		$types = isset( $data['@type'] ) ? array_map( 'strtolower', array_map( 'strval', array_filter( (array) $data['@type'], 'is_scalar' ) ) ) : array();
-		if ( array_intersect( $types, array( 'product', 'productgroup', 'individualproduct', 'productmodel' ) ) ) {
-			++$n;
-		}
+		$n = RPW_Extractor::is_product( $data ) ? 1 : 0;
 		foreach ( $data as $v ) {
 			if ( is_array( $v ) ) {
 				$n += self::count_products( $v, $depth + 1 );
@@ -498,7 +481,7 @@ class RPW_Selfcheck {
 			if ( 200 !== $code ) {
 				$result['issues'][] = array( 'http', 'error', array( $code ) );
 			} else {
-				$a                = self::analyze( wp_remote_retrieve_body( $response ), self::expect( $product ) );
+				$a                = self::analyze( RPW_Extractor::declare_charset( wp_remote_retrieve_body( $response ), wp_remote_retrieve_header( $response, 'content-type' ) ), self::expect( $product ) );
 				$result['issues'] = $a['issues'];
 				$result['found']  = $a['found'];
 			}
@@ -593,7 +576,7 @@ class RPW_Selfcheck {
 		$checked = get_posts(
 			array(
 				'post_type'        => 'product',
-				'post_status'      => 'any',
+				'post_status'      => 'publish', // Only these can be checked again.
 				'fields'           => 'ids',
 				'posts_per_page'   => -1,
 				'no_found_rows'    => true,
