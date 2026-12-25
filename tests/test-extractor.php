@@ -68,6 +68,7 @@ $cases = array(
 	'jsonld-aggregate.html' => array( 19.5, 'GBP', null, 'json-ld' ),
 	'meta-og.html'          => array( 349.0, 'USD', null, 'meta' ),
 	'microdata.html'        => array( 2499000.0, 'IRR', false, 'microdata' ),
+	'shopify-style.html'    => array( 59.0, 'CAD', true, 'json-ld' ),
 	'none.html'             => array( null, null, null, 'none' ),
 	'iran-toman-labelled-irr.html' => array( 365165000.0, 'IRT', null, 'json-ld+unit-from-page' ),
 	'iran-real-rial.html'   => array( 24990000.0, 'IRR', null, 'json-ld' ),
@@ -81,6 +82,23 @@ foreach ( $cases as $file => $want ) {
 	rpw_eq( $want[3], $r['source'], "$file source" );
 }
 rpw_eq( null, RPW_Extractor::extract( '' )['price'], 'empty html' );
+
+// A Shopify-style page: one offer per variant, plus og:price tags.
+$shopify = file_get_contents( __DIR__ . '/fixtures/shopify-style.html' );
+foreach ( array( 'words', 'id' ) as $mode ) {
+	$r = RPW_Extractor::extract( $shopify, 'BAG-NAVY', '', $mode );
+	rpw_eq( 64.5, $r['price'], "shopify-style: the second SKU picks the second offer ({$mode})" );
+	rpw_eq( 'CAD', $r['currency'], "shopify-style: second offer currency ({$mode})" );
+	rpw_eq( true, $r['matched'], "shopify-style: second offer confirmed ({$mode})" );
+}
+$r = RPW_Extractor::extract( $shopify, 'BAG-MOSS', '', 'id' );
+rpw_eq( 49.0, $r['price'], 'shopify-style: a sold-out variant is still read when asked for' );
+rpw_eq( false, $r['in_stock'], 'shopify-style: and reported as out of stock' );
+$r = RPW_Extractor::extract( $shopify, 'BAG-RED', '', 'id' );
+rpw_eq( null, $r['price'], 'shopify-style: an unknown SKU gives no price' );
+$r = RPW_Extractor::extract( preg_replace( '#<script.*?</script>#s', '', $shopify ) );
+rpw_eq( 59.0, $r['price'], 'shopify-style: og:price:amount is read when there is no JSON-LD' );
+rpw_eq( 'CAD', $r['currency'], 'shopify-style: og:price:currency is read when there is no JSON-LD' );
 
 // --- Regression tests for wrong or lost price data. ---
 

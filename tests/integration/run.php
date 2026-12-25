@@ -6,6 +6,7 @@
  * Use a LOCAL TEST SITE ONLY: the script creates and deletes test products and
  * clears the plugin's queue and scheduled events. No competitor site is
  * contacted (HTTP is faked) and no email leaves the site (mail is faked).
+ * The last section runs uninstall.php and then restores the site's own plugin data.
  *
  *   php tests/integration/run.php /path/to/wordpress/wp-load.php
  *
@@ -1311,6 +1312,143 @@ try {
 	wp_clear_scheduled_hook( RPW_Checker::HOOK_CONTINUE );
 	wp_clear_scheduled_hook( RPW_Checker::HOOK_ALERTS );
 }
+
+// ---------------------------------------------------------------- uninstall.
+
+/**
+ * Everything the plugin has stored on this site, plus the scheduled events.
+ *
+ * @return array Rows per table.
+ */
+function rpw_stored_data() {
+	global $wpdb;
+	$options = array();
+	foreach ( array( 'rpw_', '_transient_rpw_', '_transient_timeout_rpw_' ) as $prefix ) {
+		$options = array_merge( $options, $wpdb->get_results( $wpdb->prepare( "SELECT option_name, option_value, autoload FROM {$wpdb->options} WHERE option_name LIKE %s ORDER BY option_name", $wpdb->esc_like( $prefix ) . '%' ), ARRAY_A ) ); // phpcs:ignore
+	}
+	return array(
+		'options' => $options,
+		'meta'    => $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$wpdb->postmeta} WHERE meta_key LIKE %s ORDER BY meta_id", $wpdb->esc_like( '_rpw_' ) . '%' ), ARRAY_A ), // phpcs:ignore
+		'cron'    => get_option( 'cron' ),
+	);
+}
+
+/**
+ * Whether a table exists.
+ *
+ * @param string $table Table name.
+ * @return bool
+ */
+function rpw_table_exists( $table ) {
+	global $wpdb;
+	return $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ); // phpcs:ignore
+}
+
+echo "\n# Uninstall\n";
+// uninstall.php removes the data of every product, so keep a copy of this site's own data and put it back.
+$rpw_tables = array( RPW_DB::table(), RPW_Jobs::table() );
+$rpw_before = rpw_stored_data();
+$rpw_rows   = array();
+foreach ( $rpw_tables as $t ) {
+	$rpw_rows[ $t ] = $wpdb->get_results( "SELECT * FROM {$t} ORDER BY id", ARRAY_A ); // phpcs:ignore
+}
+$pu = 0;
+try {
+	$pu = rpw_product( 100, array( $base . 'uninstall' ) );
+	$rpw_pages[ $base . 'uninstall' ] = rpw_page( 80, $shop );
+	RPW_Checker::check_product( $pu );
+	RPW_Jobs::enqueue( $pu, RPW_DB::hash( $base . 'uninstall' ) );
+	// Fill every place the plugin stores something, so nothing passes only because it was empty.
+	foreach ( array( '_rpw_alerted', '_rpw_pending', '_rpw_market_prices', '_rpw_selfcheck' ) as $key ) {
+		update_post_meta( $pu, $key, array( 'test' => 1 ) );
+	}
+	foreach ( array( 'rpw_settings', 'rpw_rates', 'rpw_queue', 'rpw_pending_alerts', 'rpw_alert_retries', 'rpw_alert_error', 'rpw_last_run_started', 'rpw_last_run_finished', 'rpw_lock', 'rpw_mail_lock', 'rpw_selfcheck_run' ) as $name ) {
+		if ( ! $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name = %s", $name ) ) ) { // phpcs:ignore
+			$wpdb->insert( $wpdb->options, array( 'option_name' => $name, 'option_value' => 'test', 'autoload' => 'off' ) ); // phpcs:ignore
+		}
+	}
+	wp_cache_flush();
+	set_transient( 'rpw_rates_error', 'test', HOUR_IN_SECONDS );
+	set_transient( 'rpw_rejected_1', array( 'https://rpw-test.invalid/' ), HOUR_IN_SECONDS );
+	$hooks = array( RPW_Checker::HOOK_RUN, RPW_Checker::HOOK_CONTINUE, RPW_Checker::HOOK_ALERTS );
+	foreach ( $hooks as $hook ) {
+		wp_schedule_single_event( time() + DAY_IN_SECONDS, $hook );
+	}
+	$other_option = 'rpwtest_other_plugin';
+	update_option( $other_option, 'keep', false );
+
+	rpw_eq( true, (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$rpw_tables[0]} WHERE product_id = %d", $pu ) ) > 0, 'before: a price row is saved' ); // phpcs:ignore
+	rpw_eq( 1, rpw_jobs_of( $pu ), 'before: a check is queued' );
+
+	if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+		define( 'WP_UNINSTALL_PLUGIN', 'rival-price-watch/rival-price-watch.php' );
+	}
+	( static function () {
+		include dirname( __DIR__, 2 ) . '/uninstall.php'; // In a function, so its variables stay out of this script.
+	} )();
+	wp_cache_flush();
+
+	foreach ( $rpw_tables as $t ) {
+		rpw_eq( false, rpw_table_exists( $t ), "the table {$t} is gone" );
+	}
+	$left = rpw_stored_data();
+	rpw_eq( array(), wp_list_pluck( $left['options'], 'option_name' ), 'no rpw_* option or transient is left' );
+	rpw_eq( array(), array_values( array_unique( wp_list_pluck( $left['meta'], 'meta_key' ) ) ), 'no _rpw_* post meta is left' );
+	$left_hooks = array();
+	foreach ( (array) $left['cron'] as $events ) {
+		foreach ( is_array( $events ) ? array_keys( $events ) : array() as $hook ) {
+			if ( 0 === strpos( $hook, 'rpw_' ) ) {
+				$left_hooks[] = $hook;
+			}
+		}
+	}
+	rpw_eq( array(), $left_hooks, 'no rpw_* scheduled event is left' );
+	rpw_eq( true, null !== get_post( $pu ), 'the product itself is kept' );
+	rpw_eq( 'keep', get_option( $other_option ), 'an option of another plugin is kept' );
+
+	// Installing again gives working tables and a schedule.
+	RPW_DB::install();
+	$rpw_settings['frequency'] = 'daily';
+	RPW_Checker::schedule();
+	foreach ( $rpw_tables as $t ) {
+		rpw_eq( true, rpw_table_exists( $t ), "installing again creates {$t}" );
+	}
+	rpw_eq( true, false !== wp_next_scheduled( RPW_Checker::HOOK_RUN ), 'activating again schedules the check' );
+} finally {
+	// Put this site's own data back exactly as it was.
+	delete_option( 'rpwtest_other_plugin' );
+	if ( $pu ) {
+		wp_delete_post( $pu, true );
+	}
+	RPW_DB::install();
+	foreach ( $rpw_tables as $t ) {
+		$wpdb->query( "DELETE FROM {$t}" ); // phpcs:ignore
+		foreach ( $rpw_rows[ $t ] as $row ) {
+			$wpdb->insert( $t, $row ); // phpcs:ignore
+		}
+	}
+	$now = rpw_stored_data();
+	foreach ( $now['options'] as $row ) {
+		$wpdb->delete( $wpdb->options, array( 'option_name' => $row['option_name'] ) ); // phpcs:ignore
+	}
+	foreach ( $rpw_before['options'] as $row ) {
+		$wpdb->insert( $wpdb->options, $row ); // phpcs:ignore
+	}
+	foreach ( $now['meta'] as $row ) {
+		$wpdb->delete( $wpdb->postmeta, array( 'meta_id' => $row['meta_id'] ) ); // phpcs:ignore
+	}
+	foreach ( $rpw_before['meta'] as $row ) {
+		$wpdb->insert( $wpdb->postmeta, $row ); // phpcs:ignore
+	}
+	wp_cache_flush();
+	update_option( 'cron', $rpw_before['cron'] );
+}
+$rpw_rows_now = array();
+foreach ( $rpw_tables as $t ) {
+	$rpw_rows_now[ $t ] = $wpdb->get_results( "SELECT * FROM {$t} ORDER BY id", ARRAY_A ); // phpcs:ignore
+}
+rpw_eq( true, $rpw_rows === $rpw_rows_now, "this site's own price history and queue are back" );
+rpw_eq( true, rpw_stored_data() === $rpw_before, "this site's own settings, links and schedule are back" );
 
 echo "\n{$count} checks, {$failures} failed\n";
 exit( $failures ? 1 : 0 );
