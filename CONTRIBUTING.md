@@ -38,7 +38,7 @@ If you fix a bug, add a test that fails without your fix. If you add a feature, 
 - Prefix everything: `RPW_` for classes, `rpw_` for functions, options, hooks and meta keys.
 - Escape output, sanitize input, check capabilities and nonces on every admin action.
 - Use `$wpdb->prepare()` for every query.
-- New user-facing text goes through `__()` / `esc_html__()` with the `rival-price-watch` text domain. Then add the Persian string in `tools/build_translations.py` (or leave it in English and say so in the pull request) and run `python tools/build_translations.py`.
+- New user-facing text goes through `__()` / `esc_html__()` with the `rival-price-watch` text domain. Then run `python tools/build_translations.py`, add the Persian text in `languages/rival-price-watch-fa_IR.po` (or leave it empty and say so in the pull request), and run the script again.
 - The plugin must stay polite: no getting around blocks, CAPTCHAs or rate limits, and no hiding who is making a request.
 
 ## Pull requests

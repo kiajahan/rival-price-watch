@@ -38,6 +38,19 @@ jobs:
       - name: Self-check
         run: php tests/test-selfcheck.php
 
+  translations:
+    name: Translation files
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Template matches the plugin's texts
+        run: |
+          python3 tools/build_translations.py
+          git diff --exit-code -- languages/rival-price-watch.pot || {
+            echo '::error::Run "python tools/build_translations.py" and commit the languages folder.'
+            exit 1
+          }
+
   integration:
     name: Integration tests (WordPress + WooCommerce)
     runs-on: ubuntu-latest
