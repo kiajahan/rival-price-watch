@@ -11,7 +11,7 @@
 .rpw-even { background: #f0f0f1; color: #3c434a; }
 .rpw-muted { color: #646970; }
 .rpw-error { color: #b32d2e; }
-.rpw-error-detail { display: block; font-size: 12px; overflow-wrap: anywhere; }
+.rpw-error-detail, .rpw-read-detail { display: block; font-size: 12px; overflow-wrap: anywhere; }
 /* The link columns size to their content, so long translated labels are not cut off. On a
    narrow screen the table scrolls sideways instead of squeezing a column to nothing. */
 #rpw-links .rpw-links-wrap { overflow-x: auto; }
