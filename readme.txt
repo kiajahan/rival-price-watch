@@ -4,7 +4,7 @@ Tags: woocommerce, price tracking, competitor prices, price monitor, price alert
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.5.0
+Stable tag: 0.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -159,6 +159,16 @@ No. It only reads and reports. Your prices are never changed.
 4. The Self-check tab, listing products with missing or wrong product data.
 
 == Changelog ==
+
+= 0.5.1 =
+
+* Fixed: a competitor page with a very large script could show "no price", or, on rial and toman pages, a price 10 times too high or too low.
+* Fixed: product data is read on pages that are not in UTF-8 or contain a broken character, and when its type is written as a full schema.org address.
+* Fixed: an exchange rate typed as "0,925" was saved as 925. Check your saved rates if you typed one like this.
+* Fixed: alert emails keep their lines and escape names on sites that send HTML email, and "&" in a product name is shown correctly in plain email.
+* Fixed: a duplicated product no longer inherits the original's alert records and Self-check result.
+* Fixed: products scheduled for later are checked too, and Self-check no longer lists products that are not published.
+* The product box shows where each price was read from as visible text. Uninstalling removes all of the plugin's temporary data.
 
 = 0.5.0 =
 
