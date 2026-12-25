@@ -35,6 +35,10 @@ foreach ( $rpw_options as $rpw_option ) {
 $wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name IN ('rpw_lock','rpw_mail_lock')" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
 delete_transient( 'rpw_lock' );
 delete_transient( 'rpw_rates_error' );
+// "Links that could not be added" notices: one short-lived transient per user, so match them by their prefix.
+foreach ( array( '_transient_rpw_rejected_', '_transient_timeout_rpw_rejected_' ) as $rpw_prefix ) {
+	$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( $rpw_prefix ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+}
 
 foreach ( array( '_rpw_links', '_rpw_alerted', '_rpw_pending', '_rpw_market_prices', '_rpw_selfcheck' ) as $rpw_meta ) {
 	delete_post_meta_by_key( $rpw_meta );
