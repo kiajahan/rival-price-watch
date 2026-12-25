@@ -314,5 +314,46 @@ rpw_eq( false, RPW_Extractor::matches( array( 'name' => 'آبیاری', 'color' 
 $r = RPW_Extractor::extract( '<meta property="og:price:amount" content="50"><meta property="og:title" content="Phone ABC">', 'ABC', '', 'id' );
 rpw_eq( null, $r['matched'], 'id mode on meta tags: not confirmed (no codes there)' );
 
+// Large pages: a script of several megabytes must not hide the price or the unit.
+$big  = '<script>var a="' . str_repeat( 'abcdefghi ', 300000 ) . '";</script>';
+$usd  = '<script type="application/ld+json">{"@type":"Product","name":"Phone","offers":{"price":"100","priceCurrency":"USD"}}</script>';
+$rial = '<script type="application/ld+json">{"@type":"Product","name":"Phone","offers":{"price":"1500000","priceCurrency":"IRR"}}</script>';
+rpw_eq( 100.0, RPW_Extractor::extract( '<!-- note -->' . $big . $usd )['price'], 'large page: price found when the page has a comment' );
+rpw_eq( null, RPW_Extractor::extract( $big . '<!-- ' . $usd . ' -->' )['price'], 'large page: a commented-out price is still ignored' );
+rpw_eq( 'IRT', RPW_Extractor::extract( $big . $rial . '<p>1,500,000 تومان</p>' )['currency'], 'large page: the toman unit on the page is still read' );
+rpw_eq( 'IRT', RPW_Extractor::extract( '<!-- note -->' . $big . $rial . '<p>1,500,000 تومان</p>' )['currency'], 'large page with a comment: the toman unit is still read' );
+$r = RPW_Extractor::extract( '<script type="application/ld+json">{"@type":"Product","description":"' . str_repeat( 'abcdefghi ', 300000 ) . '","offers":{"price":"5","priceCurrency":"USD"}}</script>' );
+rpw_eq( 5.0, $r['price'], 'large page: a product data block of 3 MB is read' );
+rpw_eq( 100.0, RPW_Extractor::extract( '<script>var open = "<!--";</script>' . $usd . '<!-- end -->' )['price'], 'a comment mark inside a script hides nothing' );
+rpw_eq( 100.0, RPW_Extractor::extract( '<!-- not closed ' . $usd )['price'], 'a comment that never ends hides nothing' );
+
+// Pages that are not UTF-8.
+$cyr = "\xD2\xE5\xEB\xE5\xF4\xEE\xED"; // "Телефон" in windows-1251.
+$ld  = '<script type="application/ld+json">{"@type":"Product","name":"' . $cyr . '","offers":{"price":"100","priceCurrency":"RUB"}}</script>';
+$r   = RPW_Extractor::extract( '<meta charset="windows-1251">' . $ld, 'Телефон' );
+rpw_eq( 100.0, $r['price'], 'windows-1251 page: JSON-LD price' );
+rpw_eq( 'Телефон', $r['name'], 'windows-1251 page: name in the right letters' );
+$r = RPW_Extractor::extract( RPW_Extractor::declare_charset( $ld, 'text/html; charset=windows-1251' ) );
+rpw_eq( 'Телефон', $r['name'], 'charset given only in the HTTP header' );
+rpw_eq( 'é', RPW_Extractor::declare_charset( 'é', 'text/html; charset=windows-1251' ), 'text that is already UTF-8 is not converted' );
+$r = RPW_Extractor::extract( RPW_Extractor::declare_charset( '<div itemscope><span itemprop="name">' . $cyr . '</span><meta itemprop="price" content="7"></div>', 'text/html; charset=windows-1251' ) );
+rpw_eq( 'Телефон', $r['name'], 'charset given only in the HTTP header: microdata' );
+$r = RPW_Extractor::extract( '<meta charset="no-such-charset">' . $ld );
+rpw_eq( 100.0, $r['price'], 'unknown charset: the price is still read' );
+$r = RPW_Extractor::extract( str_replace( $cyr, "Phone \xC3 x", $ld ) );
+rpw_eq( 100.0, $r['price'], 'one broken byte does not hide the price' );
+$toman = "\xCA\xE6\xE3\xC7\xE4"; // "تومان" in windows-1256.
+$r     = RPW_Extractor::extract( '<meta http-equiv="Content-Type" content="text/html; charset=windows-1256">' . $rial . '<p>1,500,000 ' . $toman . '</p>' );
+rpw_eq( 'IRT', $r['currency'], 'windows-1256 page: the toman unit on the page is read' );
+
+// A type written as a full schema.org address.
+$r = RPW_Extractor::extract( str_replace( '"@type":"Product"', '"@type":"http://schema.org/Product"', $usd ) );
+rpw_eq( 100.0, $r['price'], 'a type written as http://schema.org/Product is a product' );
+
+// A number that starts with zero has no thousands separator.
+rpw_eq( 0.5, RPW_Extractor::normalize_number( '0.500' ), '"0.500" is a half, not 500' );
+rpw_eq( 0.925, RPW_Extractor::normalize_number( '0,925 KWD' ), '"0,925" is a decimal' );
+rpw_eq( 1105.0, RPW_Extractor::normalize_number( '1,105' ), '"1,105" is still thousands' );
+
 echo "\n{$count} checks, {$failures} failed\n";
 exit( $failures ? 1 : 0 );

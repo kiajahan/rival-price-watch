@@ -49,6 +49,7 @@ class RPW_Checker {
 		add_action( 'update_option_' . RPW_Settings::OPTION, array( __CLASS__, 'settings_changed' ), 10, 2 );
 		add_action( 'add_option_' . RPW_Settings::OPTION, array( __CLASS__, 'schedule' ) );
 		add_action( 'delete_post', array( __CLASS__, 'forget_product' ) );
+		add_filter( 'woocommerce_duplicate_product_exclude_meta', array( __CLASS__, 'not_duplicated' ) );
 	}
 
 	/**
@@ -112,7 +113,7 @@ class RPW_Checker {
 			get_posts(
 				array(
 					'post_type'      => 'product',
-					'post_status'    => array( 'publish', 'private', 'draft', 'pending' ),
+					'post_status'    => array( 'publish', 'future', 'private', 'draft', 'pending' ),
 					'posts_per_page' => -1,
 					'fields'         => 'ids',
 					'meta_key'       => '_rpw_links', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
@@ -121,6 +122,17 @@ class RPW_Checker {
 				)
 			)
 		);
+	}
+
+	/**
+	 * What a duplicated product must not inherit: which alerts were sent or are waiting,
+	 * and the Self-check result of the original's page. The links are copied.
+	 *
+	 * @param mixed $keys Meta keys WooCommerce leaves out of the copy.
+	 * @return array
+	 */
+	public static function not_duplicated( $keys ) {
+		return array_merge( (array) $keys, array( '_rpw_alerted', '_rpw_pending', RPW_Selfcheck::META ) );
 	}
 
 	/**
@@ -417,7 +429,8 @@ class RPW_Checker {
 		}
 
 		$match = isset( $link['match'] ) ? (string) $link['match'] : '';
-		$found = RPW_Extractor::extract( wp_remote_retrieve_body( $response ), $match, isset( $link['currency'] ) ? (string) $link['currency'] : '', isset( $link['mode'] ) ? (string) $link['mode'] : 'words' );
+		$html  = RPW_Extractor::declare_charset( wp_remote_retrieve_body( $response ), wp_remote_retrieve_header( $response, 'content-type' ) );
+		$found = RPW_Extractor::extract( $html, $match, isset( $link['currency'] ) ? (string) $link['currency'] : '', isset( $link['mode'] ) ? (string) $link['mode'] : 'words' );
 
 		/**
 		 * Filter the extracted result, e.g. to add support for a site
@@ -882,7 +895,7 @@ class RPW_Checker {
 		$rows = $wpdb->get_results(
 			"SELECT pm.post_id, pm.meta_key, pm.meta_value FROM {$wpdb->postmeta} pm
 			INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
-			WHERE p.post_type = 'product' AND p.post_status IN ('publish','private','draft','pending')
+			WHERE p.post_type = 'product' AND p.post_status IN ('publish','future','private','draft','pending')
 			AND pm.meta_key IN ('_rpw_links','_rpw_market_prices','_price')
 			AND pm.post_id IN ( SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_rpw_links' )"
 		);
@@ -1157,7 +1170,8 @@ class RPW_Checker {
 				$groups[ $cur ][] = sprintf(
 					/* translators: 1: product name, 2: your price, 3: competitor name, 4: competitor price, 5: competitor URL. */
 					__( '- %1$s: your price %2$s, %3$s sells it for %4$s (%5$s)', 'rival-price-watch' ),
-					$product->get_name() . ( ! empty( $a['variation'] ) ? ' · ' . $a['variation'] : '' ),
+					// WordPress stores "&" in a title as "&amp;"; an email shows it as typed.
+					html_entity_decode( $product->get_name() . ( ! empty( $a['variation'] ) ? ' · ' . $a['variation'] : '' ), ENT_QUOTES, 'UTF-8' ),
 					( ! empty( $a['approx'] ) ? '≈ ' : '' ) . self::plain_price( $a['own'], $cur ),
 					$a['lowest']['name'],
 					self::plain_price( $a['lowest']['price'], $cur ),
@@ -1196,6 +1210,11 @@ class RPW_Checker {
 			}
 		};
 		add_action( 'wp_mail_failed', $catcher );
+		// Some sites and mail plugins turn every WordPress email into HTML. Product and shop names
+		// are then escaped and the line breaks kept.
+		if ( 'text/html' === strtolower( trim( (string) apply_filters( 'wp_mail_content_type', 'text/plain' ) ) ) ) { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core filter.
+			$body = nl2br( esc_html( $body ) );
+		}
 		$ok = wp_mail( $to, $subject, $body );
 		remove_action( 'wp_mail_failed', $catcher );
 
