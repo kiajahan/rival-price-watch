@@ -75,6 +75,8 @@ Developer hooks: `rpw_request_args` (HTTP request arguments), `rpw_batch_seconds
 
 Bug reports, translations, docs, tests and code are all welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, tests and code style. New here? Start with an issue labelled [good first issue](https://github.com/kiajahan/rival-price-watch/labels/good%20first%20issue). English or Persian is fine.
 
+Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md). Found a security problem? Please report it privately, as described in [SECURITY.md](SECURITY.md).
+
 ## License
 
 GPLv2 or later. See `readme.txt` for the WordPress.org readme.
