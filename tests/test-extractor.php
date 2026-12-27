@@ -71,6 +71,7 @@ $cases = array(
 	'shopify-style.html'    => array( 59.0, 'CAD', true, 'json-ld' ),
 	'none.html'             => array( null, null, null, 'none' ),
 	'iran-toman-labelled-irr.html' => array( 365165000.0, 'IRT', null, 'json-ld+unit-from-page' ),
+	'iran-code-before-price.html'  => array( 200000.0, 'IRT', true, 'json-ld+unit-from-page' ),
 	'iran-real-rial.html'   => array( 24990000.0, 'IRR', null, 'json-ld' ),
 	'iran-no-currency.html' => array( 12500000.0, 'IRT', null, 'meta+unit-from-page' ),
 );
@@ -383,6 +384,12 @@ foreach ( $stock as $value => $want ) {
 }
 $r = RPW_Extractor::extract( '<script type="application/ld+json">{"@type":"Product","offers":{"price":"5","priceCurrency":"USD"}}</script>' );
 rpw_eq( null, $r['in_stock'], 'no availability on the page: unknown' );
+
+// A number right before the price ("XC-190 200,000 toman") is not part of the price.
+foreach ( array( 'XC-190 200,000 تومان', 'XC-190 ۲۰۰٬۰۰۰ تومان', '12 200,000 تومان', '256 200.000 تومان', '200 000 تومان', '200000 تومان' ) as $text ) {
+	rpw_eq( 'IRT', RPW_Extractor::shown_iranian_unit( "<p>{$text}</p>", 200000.0 ), "unit after: {$text}" );
+}
+rpw_eq( null, RPW_Extractor::shown_iranian_unit( '<p>190,200,000 تومان</p>', 200000.0 ), 'the end of a longer number is not the price' );
 
 echo "\n{$count} checks, {$failures} failed\n";
 exit( $failures ? 1 : 0 );

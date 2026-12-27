@@ -171,16 +171,17 @@ class RPW_Extractor {
 		$toman = 0;
 		$rial  = 0;
 		// Any whole number (grouped with , ٬ . or spaces, or not grouped; Latin, Persian or Arabic
-		// digits), then a few characters with no other digits, then the unit word.
+		// digits), then a few characters with no other digits, then the unit word. One number uses
+		// one kind of separator, so "XC-190 200,000" is 200,000 and not 190,200,000.
 		$d  = '[0-9۰-۹٠-٩]';
-		$re = '/(?<![0-9۰-۹٠-٩])(' . $d . '{1,3}(?:[,٬.\x{066C}\s\x{00A0}\x{202F}]' . $d . '{3})+|' . $d . '+)(?![0-9۰-۹٠-٩])[^0-9۰-۹٠-٩]{0,40}?(تومان|ریال)/u';
+		$re = '/(?<![0-9۰-۹٠-٩])(' . $d . '{1,3}([,٬.\x{066C}\s\x{00A0}\x{202F}])' . $d . '{3}(?:\2' . $d . '{3})*|' . $d . '+)(?![0-9۰-۹٠-٩])[^0-9۰-۹٠-٩]{0,40}?(تومان|ریال)/u';
 		if ( preg_match_all( $re, (string) $text, $m, PREG_SET_ORDER ) ) {
 			foreach ( $m as $hit ) {
 				$digits = preg_replace( '/[^0-9]/', '', self::fold( $hit[1] ) );
 				if ( ltrim( $digits, '0' ) !== $want ) {
 					continue;
 				}
-				if ( 'تومان' === $hit[2] ) {
+				if ( 'تومان' === $hit[3] ) {
 					++$toman;
 				} else {
 					++$rial;

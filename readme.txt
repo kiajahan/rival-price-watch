@@ -4,7 +4,7 @@ Tags: woocommerce, price tracking, competitor prices, price monitor, price alert
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.5.1
+Stable tag: 0.5.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -159,6 +159,11 @@ No. It only reads and reports. Your prices are never changed.
 4. The Self-check tab, listing products with missing or wrong product data.
 
 == Changelog ==
+
+= 0.5.2 =
+
+* Fixed: a toman price could be read as rial, 10 times too low, when a number of one to three digits stood right before it on the page, such as a product code ("XC-190 200,000 toman"). Run "Check all now" once after updating.
+* Screen readers now get a name for every column of the Self-check and product box tables, and each "Check again" button names its product.
 
 = 0.5.1 =
 
