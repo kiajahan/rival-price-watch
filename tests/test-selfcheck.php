@@ -183,6 +183,13 @@ $a = RPW_Selfcheck::analyze( rpw_page( array( '{"@type": "Organization", "name":
 rpw_eq( 'broken_jsonld', rpw_codes( $a ), 'broken JSON-LD block is reported' );
 rpw_eq( 'warn', RPW_Selfcheck::status( $a['issues'] ), 'broken block alone is a warning' );
 
+// 12b. The product data itself has a small mistake: rivals' pages are read anyway, but your own
+// page must still be reported, because search engines cannot read it.
+$a = RPW_Selfcheck::analyze( rpw_page( array( substr( json_encode( rpw_product( $ok_offer ) ), 0, -1 ) . ',}' ) ), $usd );
+rpw_eq( null, $a['found']['price'], 'own page with a comma too many: no price is read' );
+rpw_eq( true, false !== strpos( rpw_codes( $a ), 'broken_jsonld' ), 'own page with a comma too many: reported' );
+rpw_eq( 'error', RPW_Selfcheck::status( $a['issues'] ), 'own page with a comma too many: a problem' );
+
 // 13. Theme/SEO plugin adds a second copy with another price.
 $a = RPW_Selfcheck::analyze(
 	rpw_page( array( rpw_product( $ok_offer ), rpw_product( array_merge( $ok_offer, array( 'price' => '21.00' ) ) ) ) ),

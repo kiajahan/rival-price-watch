@@ -65,7 +65,7 @@ class RPW_Selfcheck {
 		);
 		$issues = array();
 		$scan   = self::scan_jsonld( (string) $html );
-		$found  = RPW_Extractor::extract( (string) $html );
+		$found  = RPW_Extractor::extract( (string) $html, '', '', 'words', true ); // Strict: search engines do not repair broken data.
 		$shop   = strtoupper( (string) $expect['currency'] );
 		$priced = ! empty( $expect['prices'] ) || null !== $expect['min'];
 
@@ -180,12 +180,12 @@ class RPW_Selfcheck {
 	 * @return array{blocks: int, broken: int, products: int, candidates: array}
 	 */
 	public static function scan_jsonld( $html ) {
-		$blocks = RPW_Extractor::jsonld_blocks( $html );
+		$blocks = RPW_Extractor::jsonld_blocks( $html, true );
 		$out    = array(
 			'blocks'     => count( $blocks ),
 			'broken'     => 0,
 			'products'   => 0,
-			'candidates' => RPW_Extractor::jsonld_candidates( $html ),
+			'candidates' => RPW_Extractor::jsonld_candidates( $html, true ),
 		);
 		foreach ( $blocks as $data ) {
 			if ( null === $data ) {
@@ -229,7 +229,7 @@ class RPW_Selfcheck {
 		if ( false === strpos( $found['source'], '+unit-from-page' ) ) {
 			return RPW_Currency::normalize( $found['currency'] );
 		}
-		foreach ( RPW_Extractor::jsonld_candidates( $html ) as $c ) {
+		foreach ( RPW_Extractor::jsonld_candidates( $html, true ) as $c ) {
 			if ( 0 === $c['group'] && null !== $c['currency'] ) {
 				return RPW_Currency::normalize( $c['currency'] );
 			}
