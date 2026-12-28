@@ -52,8 +52,23 @@ jobs:
           }
 
   integration:
-    name: Integration tests (WordPress + WooCommerce)
+    name: Integration tests (${{ matrix.name }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: newest WordPress and WooCommerce
+            php: '8.2'
+            wordpress: latest
+            woocommerce: ''
+            plugin_check: true
+          # The oldest versions the plugin promises to work with. Keep in step with its main file.
+          - name: WordPress 6.5, WooCommerce 8.0, PHP 7.4
+            php: '7.4'
+            wordpress: '6.5'
+            woocommerce: --version=8.0.0
+            plugin_check: false
     services:
       mysql:
         image: mysql:8.0
@@ -71,7 +86,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.2'
+          php-version: ${{ matrix.php }}
           extensions: mbstring, dom, json, mysqli
           coverage: none
           tools: wp-cli
@@ -79,10 +94,10 @@ jobs:
         run: |
           mkdir -p /tmp/wordpress
           cd /tmp/wordpress
-          wp core download
+          wp core download --version=${{ matrix.wordpress }}
           wp config create --dbname=wordpress --dbuser=root --dbpass=root --dbhost=127.0.0.1:3306
           wp core install --url=http://localhost --title=Test --admin_user=admin --admin_password=password --admin_email=admin@example.org --skip-email
-          wp plugin install woocommerce
+          wp plugin install woocommerce ${{ matrix.woocommerce }}
           ln -s "$GITHUB_WORKSPACE" wp-content/plugins/rival-price-watch
           wp plugin activate woocommerce
           # WooCommerce's setup wizard redirects (and exits) on the first admin page load after activation.
@@ -96,7 +111,7 @@ jobs:
       - name: Queue, retries, alert emails, upgrade
         run: php tests/integration/run.php /tmp/wordpress/wp-load.php
       - name: Plugin Check on the shipped files
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.plugin_check }}
         run: |
           mkdir -p /tmp/shipped
           git archive --prefix=rival-price-watch/ HEAD LICENSE readme.txt rival-price-watch.php uninstall.php assets includes languages | tar -x -C /tmp/shipped
