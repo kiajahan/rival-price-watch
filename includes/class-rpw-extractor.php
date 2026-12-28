@@ -129,10 +129,11 @@ class RPW_Extractor {
 	 *                         several currencies, only offers in this one are compared.
 	 * @param string $mode     How the hint is matched: 'words' (every word must be a whole word in
 	 *                         the offer) or 'id' (the hint must equal the offer's SKU, GTIN or MPN).
+	 * @param bool   $strict   Read only valid JSON-LD, without repairing small mistakes.
 	 * @return array{price: float|null, currency: string|null, in_stock: bool|null, source: string, name: string, sku: string, candidates: int, matched: bool|null}
 	 */
-	public static function extract( $html, $match = '', $currency = '', $mode = 'words' ) {
-		$result = self::extract_structured( $html, (string) $match, (string) $currency, 'id' === $mode ? 'id' : 'words' );
+	public static function extract( $html, $match = '', $currency = '', $mode = 'words', $strict = false ) {
+		$result = self::extract_structured( $html, (string) $match, (string) $currency, 'id' === $mode ? 'id' : 'words', (bool) $strict );
 		if ( null !== $result['price'] && in_array( $result['currency'], array( 'IRR', 'IRT', null ), true ) ) {
 			$shown = self::shown_iranian_unit( $html, $result['price'] );
 			// A correctly converted visible total supports the original unit.
@@ -223,14 +224,14 @@ class RPW_Extractor {
 	 * @param string $currency Optional preferred currency code.
 	 * @return array See extract().
 	 */
-	private static function extract_structured( $html, $match = '', $currency = '', $mode = 'words' ) {
+	private static function extract_structured( $html, $match = '', $currency = '', $mode = 'words', $strict = false ) {
 		$result = self::blank();
 		if ( ! is_string( $html ) || '' === trim( $html ) ) {
 			return $result;
 		}
 
 		// 1. JSON-LD.
-		$candidates = self::jsonld_candidates( $html );
+		$candidates = self::jsonld_candidates( $html, $strict );
 		if ( $candidates ) {
 			return self::choose( $candidates, $match, $currency, 'json-ld', $mode );
 		}
@@ -475,13 +476,14 @@ class RPW_Extractor {
 	 *
 	 * Read with a fast text scan so big pages are not parsed into a DOM.
 	 *
-	 * @param string $html Page HTML.
+	 * @param string $html   Page HTML.
+	 * @param bool   $strict Leave out blocks that are not valid JSON instead of repairing small mistakes.
 	 * @return array<int, array> Offers with price, currency, in_stock, name, sku, gtin, mpn, color, size, url, group.
 	 */
-	public static function jsonld_candidates( $html ) {
+	public static function jsonld_candidates( $html, $strict = false ) {
 		$out   = array();
 		$group = 0;
-		foreach ( self::jsonld_blocks( $html ) as $data ) {
+		foreach ( self::jsonld_blocks( $html, $strict ) as $data ) {
 			if ( null !== $data ) {
 				self::walk( $data, $out, $group, array(), 0 );
 			}
@@ -492,10 +494,11 @@ class RPW_Extractor {
 	/**
 	 * Every JSON-LD block of a page, decoded.
 	 *
-	 * @param string $html Page HTML.
-	 * @return array<int, mixed> Decoded data, or null for a block that is not valid JSON. Empty blocks are left out.
+	 * @param string $html   Page HTML.
+	 * @param bool   $strict Do not repair small mistakes.
+	 * @return array<int, mixed> Decoded data, or null for a block that cannot be read. Empty blocks are left out.
 	 */
-	public static function jsonld_blocks( $html ) {
+	public static function jsonld_blocks( $html, $strict = false ) {
 		$charset = self::charset( $html );
 		$html    = self::active_markup( $html );
 		$out     = array();
@@ -516,9 +519,29 @@ class RPW_Extractor {
 			if ( null === $data ) {
 				$data = json_decode( html_entity_decode( $json, ENT_QUOTES, 'UTF-8' ), true );
 			}
+			if ( null === $data && ! $strict ) {
+				$data = json_decode( self::repair_json( $json ), true );
+			}
 			$out[] = $data;
 		}
 		return $out;
+	}
+
+	/**
+	 * Repair small mistakes that shops make in JSON: a comma too many before "}" or "]",
+	 * a line break inside a text, and comment marks around the data. Nothing is guessed:
+	 * data with other mistakes stays unreadable.
+	 *
+	 * @param string $json Text that is not valid JSON.
+	 * @return string
+	 */
+	private static function repair_json( $json ) {
+		$json = (string) preg_replace( '~^(?://|/\*)?\s*(?:<!--|<!\[CDATA\[)\s*(?:\*/)?~', '', $json );
+		$json = (string) preg_replace( '~(?:(?://|/\*)\s{0,9})?(?:-->|\]\]>)?\s{0,9}(?:\*/)?$~D', '', $json );
+		// Control characters are not allowed inside texts, and mean nothing outside them.
+		$json = (string) preg_replace( '/[\x00-\x1F]+/', ' ', $json );
+		// Commas inside texts are skipped, also when the last text never ends.
+		return (string) preg_replace( '~"(?:[^"\\\\]++|\\\\.)*+(?:"|\\\\?\z)(*SKIP)(*FAIL)|,(?=\s*+[}\]])~', '', $json );
 	}
 
 	/**
@@ -692,16 +715,11 @@ class RPW_Extractor {
 			}
 			if ( null === $raw && isset( $offer['priceSpecification'] ) && is_array( $offer['priceSpecification'] ) ) {
 				$specs = self::is_list( $offer['priceSpecification'] ) ? $offer['priceSpecification'] : array( $offer['priceSpecification'] );
-				foreach ( $specs as $spec ) {
-					if ( is_array( $spec ) && preg_match( '~(?:^|[/#])StrikethroughPrice$~i', self::text( $spec['priceType'] ?? '' ) ) ) {
-						continue;
-					}
-					if ( is_array( $spec ) && isset( $spec['price'] ) && is_scalar( $spec['price'] ) && '' !== $spec['price'] ) {
-						$raw = $spec['price'];
-						if ( '' === $currency ) {
-							$currency = self::text( $spec['priceCurrency'] ?? '' );
-						}
-						break;
+				$spec  = self::current_price( $specs );
+				if ( $spec ) {
+					$raw = $spec['price'];
+					if ( '' === $currency ) {
+						$currency = self::text( $spec['priceCurrency'] ?? '' );
 					}
 				}
 			}
@@ -746,6 +764,38 @@ class RPW_Extractor {
 			);
 		}
 		return $out;
+	}
+
+	/**
+	 * The price customers pay now, when an offer lists several: a sale price first, then a
+	 * price with no mark, then a list or regular price. A crossed-out price never counts.
+	 *
+	 * @param array $specs priceSpecification entries.
+	 * @return array|null The entry, or null when none has a price.
+	 */
+	private static function current_price( array $specs ) {
+		$best      = null;
+		$best_rank = 3;
+		foreach ( $specs as $spec ) {
+			if ( ! is_array( $spec ) || ! isset( $spec['price'] ) || ! is_scalar( $spec['price'] ) || '' === $spec['price'] ) {
+				continue;
+			}
+			$type = strtolower( (string) preg_replace( '~^.*[/#]~s', '', self::text( $spec['priceType'] ?? '' ) ) );
+			if ( 'strikethroughprice' === $type ) {
+				continue;
+			}
+			$rank = 1;
+			if ( 'saleprice' === $type ) {
+				$rank = 0;
+			} elseif ( in_array( $type, array( 'listprice', 'regularprice', 'msrp', 'srp' ), true ) ) {
+				$rank = 2;
+			}
+			if ( $rank < $best_rank ) {
+				$best      = $spec;
+				$best_rank = $rank;
+			}
+		}
+		return $best;
 	}
 
 	/**

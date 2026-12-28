@@ -4,7 +4,7 @@ Tags: woocommerce, price tracking, competitor prices, price monitor, price alert
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.5.2
+Stable tag: 0.5.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -159,6 +159,11 @@ No. It only reads and reports. Your prices are never changed.
 4. The Self-check tab, listing products with missing or wrong product data.
 
 == Changelog ==
+
+= 0.5.3 =
+
+* Fixed: when a competitor page lists both the old price and the sale price in its product data, the old price could be read instead of the sale price. Run "Check all now" once after updating.
+* Competitor pages with small mistakes in their product data (a comma too many, a line break inside a text, comment marks around the data) can now be read. The Self-check of your own shop still reports such data, because search engines may not be able to read it.
 
 = 0.5.2 =
 

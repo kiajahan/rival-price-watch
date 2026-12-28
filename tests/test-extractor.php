@@ -391,5 +391,56 @@ foreach ( array( 'XC-190 200,000 تومان', 'XC-190 ۲۰۰٬۰۰۰ تومان'
 }
 rpw_eq( null, RPW_Extractor::shown_iranian_unit( '<p>190,200,000 تومان</p>', 200000.0 ), 'the end of a longer number is not the price' );
 
+// Several prices in one offer: the one customers pay now, in whatever order they are listed.
+$spec = static function ( array $prices ) {
+	$list = array();
+	foreach ( $prices as $p ) {
+		$list[] = array( '@type' => 'UnitPriceSpecification', 'price' => $p[0], 'priceCurrency' => 'EUR' ) + ( isset( $p[1] ) ? array( 'priceType' => $p[1] ) : array() );
+	}
+	$offer = array( '@type' => 'Offer', 'priceSpecification' => $list );
+	return RPW_Extractor::extract( '<script type="application/ld+json">' . json_encode( array( '@type' => 'Product', 'offers' => array( $offer ) ) ) . '</script>' );
+};
+foreach ( array( 'ListPrice', 'RegularPrice', 'MSRP', 'SRP', 'StrikethroughPrice' ) as $type ) {
+	foreach ( array( 'https://schema.org/', 'http://schema.org/', '' ) as $prefix ) {
+		$old = array( '30.00', $prefix . $type );
+		rpw_eq( 20.0, $spec( array( $old, array( '20.00' ) ) )['price'], "{$prefix}{$type} first, then the price now" );
+		rpw_eq( 20.0, $spec( array( array( '20.00' ), $old ) )['price'], "the price now, then {$prefix}{$type}" );
+	}
+}
+rpw_eq( 20.0, $spec( array( array( '30.00' ), array( '20.00', 'https://schema.org/SalePrice' ) ) )['price'], 'a price marked as sale price wins over one with no mark' );
+rpw_eq( 20.0, $spec( array( array( '30.00', 'https://schema.org/ListPrice' ), array( '20.00', 'https://schema.org/SalePrice' ) ) )['price'], 'list price first, then sale price' );
+rpw_eq( 30.0, $spec( array( array( '30.00', 'https://schema.org/ListPrice' ) ) )['price'], 'a list price alone is the price' );
+rpw_eq( null, $spec( array( array( '30.00', 'https://schema.org/StrikethroughPrice' ) ) )['price'], 'a crossed-out price alone is not the price' );
+rpw_eq( 'EUR', $spec( array( array( '30.00', 'ListPrice' ), array( '20.00' ) ) )['currency'], 'the currency comes with the price' );
+rpw_eq( 30.0, $spec( array( array( '30.00' ), array( '25.00' ) ) )['price'], 'two prices with no mark: the first, as before' );
+rpw_eq( 20.0, $spec( array( array( '', 'https://schema.org/SalePrice' ), array( '20.00' ) ) )['price'], 'an empty sale price is skipped' );
+
+// Small mistakes in the product data.
+$good   = '{"@type":"Product","name":"A, ] and , } // --> B","offers":{"price":"9.90","priceCurrency":"EUR"}}';
+$broken = array(
+	'comma before }'          => str_replace( '"EUR"}', '"EUR",}', $good ),
+	'comma before ]'          => str_replace( array( '"offers":{', '"EUR"}' ), array( '"offers":[{', '"EUR"} , ]' ), $good ),
+	'HTML comment, // before' => "<!--\n{$good}\n//-->",
+	'// before both marks'    => "//<!--\n{$good}\n//-->",
+	'CDATA with //'           => "//<![CDATA[\n{$good}\n//]]>",
+	'line break in a text'    => str_replace( '","offers"', "\r\n\tC\",\"offers\"", $good ),
+	'comma and comment'       => "<!--\n" . str_replace( '"EUR"}', "\"EUR\",\n}", $good ) . "\n// -->",
+);
+foreach ( $broken as $what => $json ) {
+	$page = '<html><script type="application/ld+json">' . $json . '</script></html>';
+	$r    = RPW_Extractor::extract( $page );
+	rpw_eq( 9.9, $r['price'], "broken data: {$what}" );
+	rpw_eq( 'A, ] and , } // --> B', substr( $r['name'], 0, 21 ), "broken data: {$what}, texts are not changed" );
+	rpw_eq( null, RPW_Extractor::extract( $page, '', '', 'words', true )['price'], "strict reading: {$what} is not read" );
+}
+foreach ( array( "<!--{$good}-->", "/*<![CDATA[*/{$good}/*]]>*/", $good ) as $json ) {
+	rpw_eq( 9.9, RPW_Extractor::extract( '<script type="application/ld+json">' . $json . '</script>', '', '', 'words', true )['price'], 'strict reading still accepts valid data' );
+}
+foreach ( array( '{"@type":"Product","offers":{"price":"9.90"', '{,}', 'not json,}', '{"@type":"Product" "offers":{"price":"9.90"}}' ) as $json ) {
+	rpw_eq( null, RPW_Extractor::extract( '<script type="application/ld+json">' . $json . '</script>' )['price'], 'data that is too broken gives no price' );
+}
+$long = str_replace( '"EUR"}', '"EUR",}', str_replace( 'A, ] and', str_repeat( 'text \\" , } ', 120000 ) . ' and', $good ) );
+rpw_eq( 9.9, RPW_Extractor::extract( '<script type="application/ld+json">' . $long . '</script>' )['price'], 'a comma too many in more than 1 MB of data' );
+
 echo "\n{$count} checks, {$failures} failed\n";
 exit( $failures ? 1 : 0 );
