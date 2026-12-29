@@ -95,6 +95,17 @@ Each link shows its own status under **WooCommerce → Rival Prices**. Click **T
 
 With WP-CLI, `wp cron event list` shows the same schedule: look for `rpw_run_checks`. `wp cron event run rpw_run_checks` starts a check now.
 
+## Caching and multilingual plugins
+
+Tested on 29 December 2026 with WordPress 7.2 and WooCommerce 11.3, one plugin at a time:
+
+| Plugin | What was tested |
+|---|---|
+| WP Super Cache 3.1.7 | **Check all now**, the scheduled check and the admin screens work as usual. After a price change in WooCommerce, the product page and Self-check show the new price. When another tool writes a price straight into the database, visitors keep seeing the old one: Self-check reports it, and it is solved by deleting the cache. |
+| Polylang 3.9.3 (free) | Full checks, Self-check and the alert email cover the products of every language, whatever language is chosen in the admin bar. This needs version 0.5.6 or newer. A translation is a product of its own: it starts without competitor links, so add the ones for that language. |
+
+Other caching and multilingual plugins may work too, but have not been tested.
+
 ## Development
 
 ```

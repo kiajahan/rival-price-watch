@@ -4,7 +4,7 @@ Tags: woocommerce, price tracking, competitor prices, price monitor, price alert
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.5.5
+Stable tag: 0.5.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -159,6 +159,10 @@ No. It only reads and reports. Your prices are never changed.
 4. The Self-check tab, listing products with missing or wrong product data.
 
 == Changelog ==
+
+= 0.5.6 =
+* Fixed: in shops that use Polylang, "Check all now" checked only the language chosen in the admin bar, and Self-check only the default language. Both now cover the products of every language, and so does the alert email. Scheduled checks were not affected.
+* Tested with WP Super Cache 3.1.7 and Polylang 3.9.3.
 
 = 0.5.5 =
 
