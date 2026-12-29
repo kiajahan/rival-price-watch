@@ -790,11 +790,20 @@ class RPW_Extractor {
 			unset( $found[''] );
 			return array_map( 'strval', array_keys( $found ) );
 		};
-		$sales = $values( 'product:sale_price:amount' );
-		if ( 1 !== count( $sales ) || 1 !== count( $values( $family . ':price:amount' ) ) ) {
+		// Compared as numbers: "20" and "20.00" are one price.
+		$prices = static function ( $name ) use ( $values ) {
+			$found = array();
+			foreach ( $values( $name ) as $text ) {
+				$number = self::normalize_number( $text, true );
+				$found[ null === $number ? 'unreadable: ' . $text : 'number: ' . $number ] = $number;
+			}
+			return array_values( $found );
+		};
+		$sales  = $prices( 'product:sale_price:amount' );
+		if ( 1 !== count( $sales ) || 1 !== count( $prices( $family . ':price:amount' ) ) ) {
 			return null;
 		}
-		$sale = self::normalize_number( $sales[0], true );
+		$sale = $sales[0];
 		if ( null === $sale || $sale <= 0 || $sale >= $price ) {
 			return null;
 		}

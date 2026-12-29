@@ -488,6 +488,16 @@ $r = RPW_Extractor::extract( '<meta property="product:price:amount" content="20"
 rpw_eq( 20.0, $r['price'], 'meta: with several prices it is unclear which one is on sale' );
 $r = RPW_Extractor::extract( '<meta property="product:price:amount" content="20"><meta property="product:sale_price:amount" content="15"><meta property="product:sale_price:amount" content="12">' );
 rpw_eq( 20.0, $r['price'], 'meta: two different sale prices are not trusted' );
+foreach ( array(
+	'the normal price written in two ways' => array( 'product:price:amount', '20.00', 15.0 ),
+	'the sale price written in two ways'   => array( 'product:sale_price:amount', '15.00', 15.0 ),
+	'a really different normal price'      => array( 'product:price:amount', '20.01', 20.0 ),
+	'a really different sale price'        => array( 'product:sale_price:amount', '15.01', 20.0 ),
+	'a second sale price that is no number' => array( 'product:sale_price:amount', 'ask us', 20.0 ),
+) as $name => $case ) {
+	$r = RPW_Extractor::extract( $sale_page( $base ) . $sale_page( array( $case[0] => $case[1] ) ) );
+	rpw_eq( $case[2], $r['price'], 'meta: ' . $name );
+}
 $r = RPW_Extractor::extract( $sale_page( $base + array( 'og:title' => 'Phone 128GB' ) ), '256GB' );
 rpw_eq( null, $r['price'], 'meta: no sale price for a variant that is not on the page' );
 
