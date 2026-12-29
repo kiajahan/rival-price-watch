@@ -105,6 +105,8 @@ class RPW_Admin {
 				'testing' => __( 'Reading the page…', 'rival-price-watch' ),
 				'failed'  => __( 'The test could not be run. Please try again.', 'rival-price-watch' ),
 				'nourl'   => __( 'Paste a link first.', 'rival-price-watch' ),
+				/* translators: %d: maximum number of competitor links per product. */
+				'maxlinks' => sprintf( __( 'You can add up to %d competitor links per product.', 'rival-price-watch' ), RPW_Metabox::MAX_LINKS ),
 			)
 		);
 		if ( $ours ) {
