@@ -132,6 +132,9 @@ msgstr "Tümünü şimdi kontrol et"
 msgid "Market"
 msgstr "Pazar"
 
+msgid "Filter"
+msgstr "Filtrele"
+
 msgid "Show all products"
 msgstr "Tüm ürünleri göster"
 
@@ -253,8 +256,8 @@ msgid "Exchange rates"
 msgstr "Döviz kurları"
 
 #, php-format
-msgid "Rival prices in another currency are converted to your shop currency (%s) before comparing. Fill in only the currencies your competitors use; leave the rest empty."
-msgstr "Farklı para birimlerindeki rakip fiyatları karşılaştırmadan önce mağazanızın para birimine (%s) dönüştürülür. Yalnızca rakiplerinizin kullandığı para birimlerini doldurun, diğerlerini boş bırakın."
+msgid "Rivals are compared in the currency they sell in. If you have not set your own price in that currency, your shop price (%s) is converted with these rates. The overview also uses them to show rival prices in your shop currency. Fill in only the currencies your competitors use; leave the rest empty."
+msgstr "Rakipler, satış yaptıkları para biriminde karşılaştırılır. O para birimi için kendi fiyatınızı belirlemediyseniz mağaza fiyatınız (%s) bu kurlarla dönüştürülür. Genel bakış da rakip fiyatlarını mağazanızın para biriminde göstermek için bu kurları kullanır. Yalnızca rakiplerinizin kullandığı para birimlerini doldurun, diğerlerini boş bırakın."
 
 msgid "Rial and toman are converted automatically (1 toman = 10 rials)."
 msgstr "Riyal ve tümen otomatik olarak dönüştürülür (1 tümen = 10 riyal)."

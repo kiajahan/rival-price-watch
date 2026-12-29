@@ -132,6 +132,9 @@ msgstr "افحص الكل الآن"
 msgid "Market"
 msgstr "السوق"
 
+msgid "Filter"
+msgstr "تصفية"
+
 msgid "Show all products"
 msgstr "عرض كل المنتجات"
 
@@ -243,8 +246,8 @@ msgid "Exchange rates"
 msgstr "أسعار الصرف"
 
 #, php-format
-msgid "Rival prices in another currency are converted to your shop currency (%s) before comparing. Fill in only the currencies your competitors use; leave the rest empty."
-msgstr "تُحوَّل أسعار المنافسين بالعملات الأخرى إلى عملة متجرك (%s) قبل المقارنة. املأ فقط العملات التي يستخدمها منافسوك، واترك الباقي فارغًا."
+msgid "Rivals are compared in the currency they sell in. If you have not set your own price in that currency, your shop price (%s) is converted with these rates. The overview also uses them to show rival prices in your shop currency. Fill in only the currencies your competitors use; leave the rest empty."
+msgstr "تتم مقارنة كل منافس بالعملة التي يبيع بها. إذا لم تحدد سعرك الخاص بتلك العملة، فسيُحوَّل سعر متجرك (%s) بهذه الأسعار. وتستخدمها النظرة العامة أيضًا لعرض أسعار المنافسين بعملة متجرك. املأ فقط العملات التي يستخدمها منافسوك، واترك الباقي فارغًا."
 
 msgid "Rial and toman are converted automatically (1 toman = 10 rials)."
 msgstr "يُحوَّل الريال والتومان تلقائيًا (1 تومان = 10 ريالات)."

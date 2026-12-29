@@ -141,6 +141,9 @@ msgstr ""
 msgid "All markets (largest percentage discount first)"
 msgstr ""
 
+msgid "Filter"
+msgstr ""
+
 msgid "Show all products"
 msgstr ""
 
@@ -281,7 +284,7 @@ msgid "Exchange rates"
 msgstr ""
 
 #, php-format
-msgid "Rival prices in another currency are converted to your shop currency (%s) before comparing. Fill in only the currencies your competitors use; leave the rest empty."
+msgid "Rivals are compared in the currency they sell in. If you have not set your own price in that currency, your shop price (%s) is converted with these rates. The overview also uses them to show rival prices in your shop currency. Fill in only the currencies your competitors use; leave the rest empty."
 msgstr ""
 
 msgid "Rial and toman are converted automatically (1 toman = 10 rials)."

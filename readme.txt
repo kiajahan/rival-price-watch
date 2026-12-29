@@ -37,7 +37,7 @@ Most online shops publish their product data in a standard format (schema.org) s
 * Shows the difference as a percentage and as an amount in your currency
 * Markets by currency: rivals are grouped by the currency they sell in (USD, EUR, IRT, ...) and compared in that currency. Set your own price per market (for example 79 USD or 72 EUR); without it the shop price is converted (marked ≈)
 * Overview filter per market, and alert emails grouped by currency
-* 48 well-known currencies: rival prices in another currency are converted to your shop currency before comparing. Rates can be entered by hand or filled in with one click (official rates from open.er-api.com, only when you click)
+* 48 well-known currencies: your exchange rates convert your shop price to the rival's currency when you have not set a price for that market, and show rival prices in your shop currency in the overview. Rates can be entered by hand or filled in with one click (official rates from open.er-api.com, only when you click)
 * Iranian rial and toman (IRT) are converted to each other automatically. For rial and toman shops, rates are entered by hand because official rates are far from the market rate
 * A price multiplier per link, for sites that show prices without tax
 * Reads prices written with Persian or Arabic digits and both 1,234.56 and 1.234,56 styles

@@ -923,6 +923,38 @@ try {
 	rpw_eq( 'noprice', RPW_DB::latest_for_product( $p18 )[ RPW_DB::hash( $base . 'neg' ) ]->status ?? null, 'a page priced at -1 gives no price' );
 	rpw_eq( null, RPW_Checker::summary( $p18 )['lowest'], 'and is never the cheapest rival' );
 
+	// ------------------------------------------- 6k2. the filters of the overview.
+	echo "\n# Overview: the Market filter has a button, and both filters keep each other\n";
+	$rpw_overview = static function ( array $query ) {
+		$before = $_GET;
+		$_GET   = $query;
+		ob_start();
+		$render = new ReflectionMethod( 'RPW_Admin', 'render_overview' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$render->setAccessible( true );
+		}
+		$render->invoke( null );
+		$_GET = $before;
+		$doc  = new DOMDocument();
+		libxml_use_internal_errors( true );
+		$doc->loadHTML( '<?xml encoding="UTF-8"><div>' . ob_get_clean() . '</div>' );
+		libxml_clear_errors();
+		return new DOMXPath( $doc );
+	};
+	$rpw_link = static function ( DOMXPath $x ) {
+		// The link right after the Market form.
+		$query = array();
+		parse_str( (string) wp_parse_url( $x->evaluate( 'string(//form[contains(@class,"rpw-cur-filter")]/following-sibling::a[1]/@href)' ), PHP_URL_QUERY ), $query );
+		return $query;
+	};
+	$x = $rpw_overview( array( 'cur' => 'GBP', 'cheaper' => '1' ) );
+	rpw_eq( 1.0, $x->evaluate( 'count(//form[contains(@class,"rpw-cur-filter")]//button[@type="submit"])' ), 'the Market filter has a submit button' );
+	rpw_eq( 0.0, $x->evaluate( 'count(//form[contains(@class,"rpw-cur-filter")]//*[@onchange])' ), 'and does not send itself while choosing' );
+	rpw_eq( '1', $x->evaluate( 'string(//form[contains(@class,"rpw-cur-filter")]//input[@name="cheaper"]/@value)' ), 'choosing a market keeps "Only where a rival is cheaper"' );
+	rpw_eq( array( 'page' => RPW_Admin::PAGE, 'cur' => 'GBP' ), $rpw_link( $x ), '"Show all products" keeps the chosen market' );
+	rpw_eq( array( 'page' => RPW_Admin::PAGE ), $rpw_link( $rpw_overview( array( 'cheaper' => '1' ) ) ), 'and adds none when no market is chosen' );
+	rpw_eq( array( 'page' => RPW_Admin::PAGE, 'cheaper' => '1', 'cur' => 'GBP' ), $rpw_link( $rpw_overview( array( 'cur' => 'GBP' ) ) ), '"Only where a rival is cheaper" keeps it too' );
+
 	// ------------------------------------------- 6l. 0.2.12 fixes.
 	echo "\n# A page in another currency is not relabelled; the result write checks for setting changes\n";
 	$p19       = rpw_product( 100, array( $base . 'gbp' ) );
