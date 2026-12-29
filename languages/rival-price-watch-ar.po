@@ -450,6 +450,15 @@ msgstr "البيزو المكسيكي"
 msgid "South African rand"
 msgstr "الراند الجنوب أفريقي"
 
+msgid "Kenyan shilling"
+msgstr "الشلن الكيني"
+
+msgid "Romanian leu"
+msgstr "الليو الروماني"
+
+msgid "Moldovan leu"
+msgstr "الليو المولدوفي"
+
 msgid "The exchange-rate service returned no rates."
 msgstr "لم تُرجع خدمة أسعار الصرف أي أسعار."
 

@@ -30,7 +30,7 @@ If a price looks wrong, open **Self-check** to compare your WooCommerce data wit
 
 - **Reads prices automatically** from the product data shops publish for Google (schema.org JSON-LD, Open Graph, microdata), so most WooCommerce, Shopify and modern stores work without setup.
 - **Markets by currency.** Rivals are grouped by the currency they sell in (USD, EUR, GBP, IRT, …) and compared in that currency. Set your own price per market, or let the plugin convert your shop price with your exchange rates (marked ≈).
-- **45 currencies**, with Iranian rial ⇄ toman handled automatically, and a fix for Iranian shops that label toman prices as IRR in their data.
+- **48 currencies**, with Iranian rial ⇄ toman handled automatically, and a fix for Iranian shops that label toman prices as IRR in their data.
 - **Difference as % and amount**, overview of all products (largest percentage difference first), price-history chart, email alerts grouped by currency.
 - **Right product, right version.** When a competitor page lists several versions, match the one you sell by SKU, barcode or words ("256GB black"). A **Test** button shows exactly what was read from a page.
 - **Several versions on one page.** Add a row per version (for example red and blue) at the same link; each keeps its own history and alerts. On variable products each one is compared with the matching WooCommerce variation, picked by SKU/barcode or chosen in **Your variation**. A version without a clear local match is never compared.

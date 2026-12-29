@@ -460,6 +460,15 @@ msgstr "Meksika pesosu"
 msgid "South African rand"
 msgstr "Güney Afrika randı"
 
+msgid "Kenyan shilling"
+msgstr "Kenya şilini"
+
+msgid "Romanian leu"
+msgstr "Rumen leyi"
+
+msgid "Moldovan leu"
+msgstr "Moldova leyi"
+
 msgid "The exchange-rate service returned no rates."
 msgstr "Döviz kuru hizmetinden kur bilgisi alınamadı."
 

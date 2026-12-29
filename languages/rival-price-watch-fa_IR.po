@@ -489,6 +489,15 @@ msgstr "پزو مکزیک"
 msgid "South African rand"
 msgstr "راند آفریقای جنوبی"
 
+msgid "Kenyan shilling"
+msgstr "شیلینگ کنیا"
+
+msgid "Romanian leu"
+msgstr "لئوی رومانی"
+
+msgid "Moldovan leu"
+msgstr "لئوی مولداوی"
+
 msgid "The exchange-rate service returned no rates."
 msgstr "سرویس نرخ ارز هیچ نرخی برنگرداند."
 

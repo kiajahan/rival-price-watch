@@ -488,6 +488,15 @@ msgstr ""
 msgid "South African rand"
 msgstr ""
 
+msgid "Kenyan shilling"
+msgstr ""
+
+msgid "Romanian leu"
+msgstr ""
+
+msgid "Moldovan leu"
+msgstr ""
+
 msgid "The exchange-rate service returned no rates."
 msgstr ""
 
