@@ -260,6 +260,11 @@ class RPW_Extractor {
 						break;
 					}
 				}
+				$sale = self::meta_sale_price( $xpath, $family, $price, $result['currency'] );
+				if ( $sale ) {
+					$result['price']    = $sale['price'];
+					$result['currency'] = $sale['currency'];
+				}
 				$avail = $xpath->query( '//meta[@property="product:availability" or @name="product:availability" or @property="og:availability" or @name="og:availability"]/@content' );
 				if ( $avail->length ) {
 					$result['in_stock'] = self::availability_in_stock( str_replace( array( ' ', '_', '-' ), '', $avail->item( 0 )->value ) );
@@ -764,6 +769,83 @@ class RPW_Extractor {
 			);
 		}
 		return $out;
+	}
+
+	/**
+	 * The sale price in the meta tags, when it is clear that customers pay it now: one price
+	 * and one lower sale price, in the same currency, on a day the sale runs.
+	 *
+	 * @param DOMXPath    $xpath    The page.
+	 * @param string      $family   Where the normal price was read from: 'product' or 'og'.
+	 * @param float       $price    The normal price.
+	 * @param string|null $currency Its currency, or null when the page does not say.
+	 * @return array|null Array with 'price' and 'currency', or null.
+	 */
+	private static function meta_sale_price( $xpath, $family, $price, $currency ) {
+		$values = static function ( $name ) use ( $xpath ) {
+			$found = array();
+			foreach ( $xpath->query( sprintf( '//meta[@property="%1$s" or @name="%1$s"]/@content', $name ) ) as $attr ) {
+				$found[ trim( $attr->value ) ] = true; // The same tag is often printed twice.
+			}
+			unset( $found[''] );
+			return array_map( 'strval', array_keys( $found ) );
+		};
+		// Compared as numbers: "20" and "20.00" are one price.
+		$prices = static function ( $name ) use ( $values ) {
+			$found = array();
+			foreach ( $values( $name ) as $text ) {
+				$number = self::normalize_number( $text, true );
+				$found[ null === $number ? 'unreadable: ' . $text : 'number: ' . $number ] = $number;
+			}
+			return array_values( $found );
+		};
+		$sales  = $prices( 'product:sale_price:amount' );
+		if ( 1 !== count( $sales ) || 1 !== count( $prices( $family . ':price:amount' ) ) ) {
+			return null;
+		}
+		$sale = $sales[0];
+		if ( null === $sale || $sale <= 0 || $sale >= $price ) {
+			return null;
+		}
+		foreach ( $values( 'product:sale_price:currency' ) as $sale_currency ) {
+			$sale_currency = strtoupper( $sale_currency );
+			if ( null !== $currency && $currency !== $sale_currency ) {
+				return null;
+			}
+			$currency = $sale_currency;
+		}
+		foreach ( $values( 'product:sale_price_dates:start' ) as $start ) {
+			$time = self::timestamp( $start, '00:00:00' );
+			if ( null === $time || $time > time() ) {
+				return null;
+			}
+		}
+		foreach ( $values( 'product:sale_price_dates:end' ) as $end ) {
+			$time = self::timestamp( $end, '23:59:59' );
+			if ( null === $time || $time < time() ) {
+				return null;
+			}
+		}
+		return array(
+			'price'    => $sale,
+			'currency' => $currency,
+		);
+	}
+
+	/**
+	 * Read an ISO 8601 date such as 2026-12-31 or 2026-12-31T18:00:00+01:00.
+	 *
+	 * @param string $text Date from the page.
+	 * @param string $time Time of day (UTC) when the text has only a date.
+	 * @return int|null Timestamp, or null when it is not a real date in this form.
+	 */
+	private static function timestamp( $text, $time ) {
+		if ( ! preg_match( '/^([0-9]{4})-([0-9]{2})-([0-9]{2})([T ][0-9:.]+ ?(?:Z|[+-][0-9]{2}:?[0-9]{2})?)?$/Di', $text, $m )
+			|| ! checkdate( (int) $m[2], (int) $m[3], (int) $m[1] ) ) {
+			return null;
+		}
+		$stamp = strtotime( empty( $m[4] ) ? $text . ' ' . $time . ' UTC' : $text );
+		return false === $stamp ? null : $stamp;
 	}
 
 	/**

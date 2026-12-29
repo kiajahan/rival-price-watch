@@ -442,5 +442,64 @@ foreach ( array( '{"@type":"Product","offers":{"price":"9.90"', '{,}', 'not json
 $long = str_replace( '"EUR"}', '"EUR",}', str_replace( 'A, ] and', str_repeat( 'text \\" , } ', 120000 ) . ' and', $good ) );
 rpw_eq( 9.9, RPW_Extractor::extract( '<script type="application/ld+json">' . $long . '</script>' )['price'], 'a comma too many in more than 1 MB of data' );
 
+// Meta tags with a sale price: customers pay the sale price while the sale runs.
+$sale_page = static function ( $tags ) {
+	$html = '';
+	foreach ( $tags as $name => $value ) {
+		$html .= '<meta property="' . $name . '" content="' . $value . '">';
+	}
+	return '<html><head>' . $html . '</head><body></body></html>';
+};
+$base = array(
+	'product:price:amount'        => '20',
+	'product:price:currency'      => 'EUR',
+	'product:sale_price:amount'   => '15',
+	'product:sale_price:currency' => 'EUR',
+);
+$day  = 86400;
+$sale_cases = array(
+	'a sale price is read'                             => array( 15.0, array() ),
+	'a sale price without its own currency'            => array( 15.0, array( 'product:sale_price:currency' => null ) ),
+	'a sale price that is not lower is ignored'        => array( 20.0, array( 'product:sale_price:amount' => '20' ) ),
+	'a higher "sale" price is ignored'                 => array( 20.0, array( 'product:sale_price:amount' => '25' ) ),
+	'a sale price of 0 is ignored'                     => array( 20.0, array( 'product:sale_price:amount' => '0' ) ),
+	'an empty sale price is ignored'                   => array( 20.0, array( 'product:sale_price:amount' => '' ) ),
+	'a sale price in another currency is ignored'      => array( 20.0, array( 'product:sale_price:currency' => 'USD' ) ),
+	'a sale that runs now'                             => array( 15.0, array( 'product:sale_price_dates:start' => gmdate( 'c', time() - $day ), 'product:sale_price_dates:end' => gmdate( 'c', time() + $day ) ) ),
+	'a sale that has ended'                            => array( 20.0, array( 'product:sale_price_dates:start' => gmdate( 'c', time() - 3 * $day ), 'product:sale_price_dates:end' => gmdate( 'c', time() - $day ) ) ),
+	'a sale that has not started'                      => array( 20.0, array( 'product:sale_price_dates:start' => gmdate( 'c', time() + $day ) ) ),
+	'the last day of a sale counts'                    => array( 15.0, array( 'product:sale_price_dates:end' => gmdate( 'Y-m-d' ) ) ),
+	'a sale that ended yesterday, date only'           => array( 20.0, array( 'product:sale_price_dates:end' => gmdate( 'Y-m-d', time() - $day ) ) ),
+	'a sale with an unreadable date is not trusted'    => array( 20.0, array( 'product:sale_price_dates:end' => 'soon' ) ),
+	'a sale with a date that does not exist'           => array( 20.0, array( 'product:sale_price_dates:end' => '2099-02-31' ) ),
+);
+foreach ( $sale_cases as $name => $case ) {
+	$r = RPW_Extractor::extract( $sale_page( array_filter( array_merge( $base, $case[1] ), static function ( $v ) { return null !== $v; } ) ) );
+	rpw_eq( $case[0], $r['price'], 'meta: ' . $name );
+	rpw_eq( 'EUR', $r['currency'], 'meta: ' . $name . ' (currency)' );
+}
+$r = RPW_Extractor::extract( '<meta property="og:price:amount" content="20"><meta property="og:price:currency" content="GBP"><meta property="product:sale_price:amount" content="15">' );
+rpw_eq( array( 15.0, 'GBP', 'meta' ), array( (float) $r['price'], $r['currency'], $r['source'] ), 'meta: og price with a product sale price' );
+$r = RPW_Extractor::extract( '<meta name="product:price:amount" content="20"><meta name="product:sale_price:amount" content="15"><meta name="product:sale_price:currency" content="eur">' );
+rpw_eq( array( 15.0, 'EUR' ), array( (float) $r['price'], $r['currency'] ), 'meta: the sale price can bring the currency' );
+$twice = $sale_page( $base ) . $sale_page( $base );
+rpw_eq( 15.0, RPW_Extractor::extract( $twice )['price'], 'meta: the same tags printed twice' );
+$r = RPW_Extractor::extract( '<meta property="product:price:amount" content="20"><meta property="product:price:amount" content="40"><meta property="product:sale_price:amount" content="15">' );
+rpw_eq( 20.0, $r['price'], 'meta: with several prices it is unclear which one is on sale' );
+$r = RPW_Extractor::extract( '<meta property="product:price:amount" content="20"><meta property="product:sale_price:amount" content="15"><meta property="product:sale_price:amount" content="12">' );
+rpw_eq( 20.0, $r['price'], 'meta: two different sale prices are not trusted' );
+foreach ( array(
+	'the normal price written in two ways' => array( 'product:price:amount', '20.00', 15.0 ),
+	'the sale price written in two ways'   => array( 'product:sale_price:amount', '15.00', 15.0 ),
+	'a really different normal price'      => array( 'product:price:amount', '20.01', 20.0 ),
+	'a really different sale price'        => array( 'product:sale_price:amount', '15.01', 20.0 ),
+	'a second sale price that is no number' => array( 'product:sale_price:amount', 'ask us', 20.0 ),
+) as $name => $case ) {
+	$r = RPW_Extractor::extract( $sale_page( $base ) . $sale_page( array( $case[0] => $case[1] ) ) );
+	rpw_eq( $case[2], $r['price'], 'meta: ' . $name );
+}
+$r = RPW_Extractor::extract( $sale_page( $base + array( 'og:title' => 'Phone 128GB' ) ), '256GB' );
+rpw_eq( null, $r['price'], 'meta: no sale price for a variant that is not on the page' );
+
 echo "\n{$count} checks, {$failures} failed\n";
 exit( $failures ? 1 : 0 );
