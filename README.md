@@ -44,15 +44,23 @@ If a price looks wrong, open **Self-check** to compare your WooCommerce data wit
 ## Screenshots
 
 <details>
-<summary>View the dashboard, product editor, settings and self-check</summary>
+<summary>View the dashboard, product editor, alert email, settings and self-check</summary>
 
 **WooCommerce → Rival Prices:** every product with your price, the best rival offer and the difference, largest percentage difference first.
 
 ![Overview of all products with the cheapest rival and the price difference](docs/screenshots/overview.png)
 
+**The same screen in Persian**, right to left, in a shop that sells in toman.
+
+![Persian overview with right-to-left layout and prices in toman](docs/screenshots/overview-fa.png)
+
 **Product edit screen:** paste competitor links, test what is read from each page, and compare prices market by market. Under each price you see where it was read from.
 
 <img src="docs/screenshots/product-box.png" alt="Rival prices box on the product edit screen, with competitor links and prices grouped by currency" width="600">
+
+**Alert email:** one email per check run, with every product that became cheaper elsewhere. It is plain text, so it looks a little different in each mail program.
+
+<img src="docs/screenshots/email.png" alt="Alert email listing three products with your price, the rival's price and a link to each rival page" width="700">
 
 **Settings:** how often to check, availability, email alerts, the pause between requests, history length and your exchange rates.
 
