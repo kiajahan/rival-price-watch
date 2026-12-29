@@ -2,6 +2,11 @@
 
 Files and dates are on the [releases page](https://github.com/kiajahan/rival-price-watch/releases). Made from `readme.txt` by `tools/build_changelog.py`.
 
+## 0.5.6
+
+- Fixed: in shops that use Polylang, "Check all now" checked only the language chosen in the admin bar, and Self-check only the default language. Both now cover the products of every language, and so does the alert email. Scheduled checks were not affected.
+- Tested with WP Super Cache 3.1.7 and Polylang 3.9.3.
+
 ## 0.5.5
 
 - Fixed: "KSh" on a competitor page is now read as Kenyan shilling (KES). "lei" is no longer read as a currency that does not exist: Romania and Moldova both use it, so the link shows "currency unknown" until you choose RON or MDL for it.

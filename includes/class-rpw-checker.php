@@ -114,6 +114,7 @@ class RPW_Checker {
 				array(
 					'post_type'      => 'product',
 					'post_status'    => array( 'publish', 'future', 'private', 'draft', 'pending' ),
+					'lang'           => '', // Every language: Polylang would otherwise give only the one chosen in the admin bar.
 					'posts_per_page' => -1,
 					'fields'         => 'ids',
 					'meta_key'       => '_rpw_links', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
@@ -1135,6 +1136,7 @@ class RPW_Checker {
 			array(
 				'post_type'      => 'product',
 				'post_status'    => 'any',
+				'lang'           => '', // Every language, see watched_products().
 				'posts_per_page' => -1,
 				'fields'         => 'ids',
 				'meta_key'       => '_rpw_pending', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key

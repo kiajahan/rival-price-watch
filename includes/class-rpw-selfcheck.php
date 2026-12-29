@@ -406,6 +406,7 @@ class RPW_Selfcheck {
 		$ids = get_posts(
 			array(
 				'post_type'        => 'product',
+				'lang'             => '', // Every language, see RPW_Checker::watched_products().
 				'post_status'      => 'publish',
 				'has_password'     => false,
 				'fields'           => 'ids',
@@ -428,6 +429,7 @@ class RPW_Selfcheck {
 		$all    = get_posts(
 			array(
 				'post_type'        => 'product',
+				'lang'             => '', // Every language, see RPW_Checker::watched_products().
 				'post_status'      => 'publish',
 				'has_password'     => false,
 				'fields'           => 'ids',
@@ -576,6 +578,7 @@ class RPW_Selfcheck {
 		$checked = get_posts(
 			array(
 				'post_type'        => 'product',
+				'lang'             => '', // Every language, see RPW_Checker::watched_products().
 				'post_status'      => 'publish', // Only these can be checked again.
 				'fields'           => 'ids',
 				'posts_per_page'   => -1,
