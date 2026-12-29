@@ -297,6 +297,44 @@ try {
 	RPW_Checker::collect_alert( $p1 );
 	rpw_eq( '', get_post_meta( $p1, '_rpw_pending', true ), 'the same situation is not emailed twice' );
 
+	// ------------------------- 3b. shops with more than one language.
+	echo "\n# A plugin that filters lists by language\n";
+	$pl1 = rpw_product( 100, array( $base . 'lang-1' ) );
+	$pl2 = rpw_product( 100, array( $base . 'lang-2' ) );
+	array_push( $created, $pl1, $pl2 );
+	foreach ( array( $pl1, $pl2 ) as $n => $pl ) {
+		wp_publish_post( $pl );
+		$rpw_pages[ $base . 'lang-' . ( $n + 1 ) ] = rpw_page( 90, $shop );
+		RPW_Jobs::enqueue( $pl, RPW_DB::hash( $base . 'lang-' . ( $n + 1 ) ) );
+	}
+	// What Polylang does: a list that does not say which language it wants gets the current one only.
+	$one_language = static function ( $query ) use ( $pl2 ) {
+		if ( ! isset( $query->query_vars['lang'] ) && 'product' === $query->get( 'post_type' ) ) {
+			$query->set( 'post__not_in', array( $pl2 ) );
+		}
+	};
+	add_action( 'parse_query', $one_language );
+	rpw_eq( array( $pl1, $pl2 ), array_values( array_intersect( array( $pl1, $pl2 ), RPW_Checker::watched_products() ) ), 'a full run checks the products of every language' );
+	rpw_eq( array( $pl1, $pl2 ), array_values( array_intersect( array( $pl1, $pl2 ), RPW_Selfcheck::product_ids() ) ), 'the self-check reads the products of every language' );
+	$hidden = wc_get_product( $pl2 );
+	$hidden->set_catalog_visibility( 'hidden' );
+	$hidden->save();
+	rpw_eq( false, in_array( $pl2, RPW_Selfcheck::product_ids(), true ), 'but not a hidden product of another language' );
+	$mails = count( $rpw_mails );
+	RPW_Checker::process_queue();
+	$sent = implode( '', array_column( array_splice( $rpw_mails, $mails ), 'message' ) ); // Taken out again: later tests count the emails.
+	rpw_eq( true, false !== strpos( $sent, $base . 'lang-1' ) && false !== strpos( $sent, $base . 'lang-2' ), 'the alert email has the products of every language' );
+	foreach ( array( $pl1, $pl2 ) as $pl ) {
+		update_post_meta( $pl, RPW_Selfcheck::META, array( 'time' => time(), 'url' => get_permalink( $pl ), 'issues' => array(), 'found' => null, 'status' => 'ok' ) );
+	}
+	$_GET['show'] = 'all';
+	ob_start();
+	RPW_Selfcheck::render();
+	$html = ob_get_clean();
+	unset( $_GET['show'] );
+	rpw_eq( true, false !== strpos( $html, 'data-product="' . $pl1 . '"' ) && false !== strpos( $html, 'data-product="' . $pl2 . '"' ), 'the self-check table shows the products of every language' );
+	remove_action( 'parse_query', $one_language );
+
 	// ------------------------------------- 4. "Check now" on one product.
 	echo "\n# Check now (single product)\n";
 	$rpw_pages[ $base . 'a' ] = rpw_page( 80, $shop );
