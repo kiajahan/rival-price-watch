@@ -1,6 +1,32 @@
 # Rival Price Watch
 
-Track competitor prices for your WooCommerce products. Paste the link of the same product on competitor sites, and the plugin checks their price on a schedule, keeps a price history, and emails you when a rival becomes cheaper.
+[![Latest release](https://img.shields.io/github/v/release/kiajahan/rival-price-watch)](https://github.com/kiajahan/rival-price-watch/releases/latest)
+[![Tests](https://github.com/kiajahan/rival-price-watch/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/kiajahan/rival-price-watch/actions/workflows/tests.yml)
+[![License GPL-2.0-or-later](https://img.shields.io/badge/license-GPL--2.0--or--later-blue)](LICENSE)
+
+Track competitor prices from your WooCommerce dashboard. See which products a rival sells for less, follow price history and get an email when a competitor undercuts you.
+
+[Install](#install) · [Compare your first product](#compare-your-first-product) · [Screenshots](#screenshots) · [Developer guide](#development)
+
+![Test a competitor link, compare the best offer with your price and spot a mismatch on your own product page](.github/media/demo.gif)
+
+## Install
+
+Requires WordPress 6.5+, WooCommerce 8.0+ and PHP 7.4+.
+
+1. [Open the latest release](https://github.com/kiajahan/rival-price-watch/releases/latest) and download `rival-price-watch-<version>.zip` under **Assets**.
+2. In WordPress, go to **Plugins → Add New → Upload Plugin**, select the ZIP, install it and activate the plugin.
+3. Open **WooCommerce → Rival Prices** to review the dashboard and settings.
+
+## Compare your first product
+
+1. Edit a WooCommerce product and paste a competitor's product URL into **Rival prices**.
+2. If the page lists several variants, enter a SKU, barcode or identifying words such as `256GB black`. Click **Test** to confirm the offer matches.
+3. Save the product and open **WooCommerce → Rival Prices**. The **Difference** column shows the gap between your price and the best rival offer.
+
+If a price looks wrong, open **Self-check** to compare your WooCommerce data with the price your storefront publishes.
+
+## How comparisons work
 
 - **Reads prices automatically** from the product data shops publish for Google (schema.org JSON-LD, Open Graph, microdata), so most WooCommerce, Shopify and modern stores work without setup.
 - **Markets by currency.** Rivals are grouped by the currency they sell in (USD, EUR, GBP, IRT, …) and compared in that currency. Set your own price per market, or let the plugin convert your shop price with your exchange rates (marked ≈).
@@ -16,6 +42,9 @@ Track competitor prices for your WooCommerce products. Paste the link of the sam
 - Only administrators and shop managers see it; nothing is added to the shop front end.
 
 ## Screenshots
+
+<details>
+<summary>View the dashboard, product editor, settings and self-check</summary>
 
 **WooCommerce → Rival Prices:** every product with your price, the best rival offer and the difference, largest percentage difference first.
 
@@ -33,9 +62,7 @@ Track competitor prices for your WooCommerce products. Paste the link of the sam
 
 ![Self-check tab listing a product whose published price differs from WooCommerce](docs/screenshots/self-check.png)
 
-## Install
-
-Download `rival-price-watch-<version>.zip` from the [latest release](https://github.com/kiajahan/rival-price-watch/releases/latest), then in WordPress go to **Plugins → Add New → Upload Plugin**. WooCommerce must be active. Open **WooCommerce → Rival Prices**.
+</details>
 
 What changed in each version: [releases](https://github.com/kiajahan/rival-price-watch/releases), or the full changelog at the end of [readme.txt](readme.txt).
 
