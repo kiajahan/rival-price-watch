@@ -435,15 +435,16 @@ class RPW_Admin {
 			<form method="get" class="rpw-cur-filter">
 				<input type="hidden" name="page" value="<?php echo esc_attr( self::PAGE ); ?>">
 				<?php if ( $only_cheaper ) : ?><input type="hidden" name="cheaper" value="1"><?php endif; ?>
-				<select name="cur" onchange="this.form.submit()" aria-label="<?php esc_attr_e( 'Market', 'rival-price-watch' ); ?>">
+				<select name="cur" aria-label="<?php esc_attr_e( 'Market', 'rival-price-watch' ); ?>">
 					<option value=""><?php esc_html_e( 'All markets (largest percentage discount first)', 'rival-price-watch' ); ?></option>
 					<?php foreach ( array_keys( $currencies ) as $c ) : ?>
 						<option value="<?php echo esc_attr( $c ); ?>" <?php selected( $cur, $c ); ?>><?php echo esc_html( $c . ' · ' . RPW_Currency::name( $c ) ); ?></option>
 					<?php endforeach; ?>
 				</select>
+				<button type="submit" class="button"><?php esc_html_e( 'Filter', 'rival-price-watch' ); ?></button>
 			</form>
 			<?php if ( $only_cheaper ) : ?>
-				<a class="button" href="<?php echo esc_url( $base ); ?>"><?php esc_html_e( 'Show all products', 'rival-price-watch' ); ?></a>
+				<a class="button" href="<?php echo esc_url( add_query_arg( array_filter( array( 'cur' => $cur ) ), $base ) ); ?>"><?php esc_html_e( 'Show all products', 'rival-price-watch' ); ?></a>
 			<?php else : ?>
 				<a class="button" href="<?php echo esc_url( add_query_arg( array_filter( array( 'cheaper' => 1, 'cur' => $cur ) ), $base ) ); ?>"><?php esc_html_e( 'Only where a rival is cheaper', 'rival-price-watch' ); ?></a>
 			<?php endif; ?>
@@ -729,7 +730,7 @@ class RPW_Admin {
 		<p class="description" style="max-width:720px">
 			<?php
 			/* translators: %s: shop currency code and name. */
-			echo esc_html( sprintf( __( 'Rival prices in another currency are converted to your shop currency (%s) before comparing. Fill in only the currencies your competitors use; leave the rest empty.', 'rival-price-watch' ), $shop . ' · ' . RPW_Currency::name( $shop ) ) );
+			echo esc_html( sprintf( __( 'Rivals are compared in the currency they sell in. If you have not set your own price in that currency, your shop price (%s) is converted with these rates. The overview also uses them to show rival prices in your shop currency. Fill in only the currencies your competitors use; leave the rest empty.', 'rival-price-watch' ), $shop . ' · ' . RPW_Currency::name( $shop ) ) );
 			echo ' ';
 			esc_html_e( 'Rial and toman are converted automatically (1 toman = 10 rials).', 'rival-price-watch' );
 			?>

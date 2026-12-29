@@ -30,7 +30,7 @@ If a price looks wrong, open **Self-check** to compare your WooCommerce data wit
 
 - **Reads prices automatically** from the product data shops publish for Google (schema.org JSON-LD, Open Graph, microdata), so most WooCommerce, Shopify and modern stores work without setup.
 - **Markets by currency.** Rivals are grouped by the currency they sell in (USD, EUR, GBP, IRT, …) and compared in that currency. Set your own price per market, or let the plugin convert your shop price with your exchange rates (marked ≈).
-- **45 currencies**, with Iranian rial ⇄ toman handled automatically, and a fix for Iranian shops that label toman prices as IRR in their data.
+- **48 currencies**, with Iranian rial ⇄ toman handled automatically, and a fix for Iranian shops that label toman prices as IRR in their data.
 - **Difference as % and amount**, overview of all products (largest percentage difference first), price-history chart, email alerts grouped by currency.
 - **Right product, right version.** When a competitor page lists several versions, match the one you sell by SKU, barcode or words ("256GB black"). A **Test** button shows exactly what was read from a page.
 - **Several versions on one page.** Add a row per version (for example red and blue) at the same link; each keeps its own history and alerts. On variable products each one is compared with the matching WooCommerce variation, picked by SKU/barcode or chosen in **Your variation**. A version without a clear local match is never compared.
@@ -44,15 +44,23 @@ If a price looks wrong, open **Self-check** to compare your WooCommerce data wit
 ## Screenshots
 
 <details>
-<summary>View the dashboard, product editor, settings and self-check</summary>
+<summary>View the dashboard, product editor, alert email, settings and self-check</summary>
 
 **WooCommerce → Rival Prices:** every product with your price, the best rival offer and the difference, largest percentage difference first.
 
 ![Overview of all products with the cheapest rival and the price difference](docs/screenshots/overview.png)
 
+**The same screen in Persian**, right to left, in a shop that sells in toman.
+
+![Persian overview with right-to-left layout and prices in toman](docs/screenshots/overview-fa.png)
+
 **Product edit screen:** paste competitor links, test what is read from each page, and compare prices market by market. Under each price you see where it was read from.
 
 <img src="docs/screenshots/product-box.png" alt="Rival prices box on the product edit screen, with competitor links and prices grouped by currency" width="600">
+
+**Alert email:** one email per check run, with every product that became cheaper elsewhere. It is plain text, so it looks a little different in each mail program.
+
+<img src="docs/screenshots/email.png" alt="Alert email listing three products with your price, the rival's price and a link to each rival page" width="700">
 
 **Settings:** how often to check, availability, email alerts, the pause between requests, history length and your exchange rates.
 
@@ -64,7 +72,28 @@ If a price looks wrong, open **Self-check** to compare your WooCommerce data wit
 
 </details>
 
-What changed in each version: [releases](https://github.com/kiajahan/rival-price-watch/releases), or the full changelog at the end of [readme.txt](readme.txt).
+What changed in each version: [CHANGELOG.md](CHANGELOG.md) or the [releases](https://github.com/kiajahan/rival-price-watch/releases).
+
+## Troubleshooting
+
+Each link shows its own status under **WooCommerce → Rival Prices**. Click **Test** next to a link on the product page to see exactly what is read.
+
+| What you see | What it means | What to do |
+|---|---|---|
+| **error** with HTTP 403 or 429 | The site blocks automatic visits. | Set a longer pause between requests in Settings, or remove the link. The plugin does not get around blocks. |
+| **no price found** | The page has no price data in a standard format, or adds it with JavaScript. | Try another shop. A developer can add support with [`rpw_extracted_price`](docs/hooks.md#rpw_extracted_price). |
+| **variant not found**, **variant not confirmed** or the wrong price | The page sells several versions. | Put the exact SKU or barcode of the right version in **Variant** and click **Test**. |
+| **currency unknown** | The page shows a sign that several currencies use, such as `$` or `lei`. | Choose the currency for that link. |
+| **needs an exchange rate** | The rival sells in another currency. | Add the rate in Settings, or set your own price for that currency on the product. |
+| **Last checked** is old | Scheduled checks are not running. | See below. |
+
+### Are the scheduled checks running?
+
+1. Open **WooCommerce → Rival Prices**. The top line shows the time of the **next automatic check**. "Automatic checks are off" means that Settings is set to check only on demand.
+2. Come back after that time. The **Last checked** column should be newer, and the line should show a later time.
+3. If the time has passed and nothing changed, WordPress's scheduled tasks are not running. They only start when someone visits the site, so a quiet shop can miss them. Ask your host for a real cron job that opens `https://your-shop.example/wp-cron.php` every 15 minutes.
+
+With WP-CLI, `wp cron event list` shows the same schedule: look for `rpw_run_checks`. `wp cron event run rpw_run_checks` starts a check now.
 
 ## Development
 
@@ -72,7 +101,7 @@ What changed in each version: [releases](https://github.com/kiajahan/rival-price
 includes/      plugin code (price extractor, currency conversion, checker, admin screens, product box)
 languages/     translation template and translations (Persian, Arabic, Turkish)
 tests/         plain-PHP tests (extractor, currency, link identity, self-check) and tests/integration (runs inside WordPress)
-tools/         build_translations.py — rebuilds .pot/.po/.mo/.l10n.php from the source strings
+tools/         translation files, changelog, zip and a check for broken links
 ```
 
 Run the tests (no WordPress needed):
@@ -105,6 +134,18 @@ Developer hooks: `rpw_request_args` (HTTP request arguments), `rpw_batch_seconds
 Bug reports, translations, docs, tests and code are all welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, tests and code style. New here? Start with an issue labelled [good first issue](https://github.com/kiajahan/rival-price-watch/labels/good%20first%20issue). English or Persian is fine.
 
 Everyone taking part is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md). Found a security problem? Please report it privately, as described in [SECURITY.md](SECURITY.md).
+
+## Thanks
+
+- [SaleemAliMohmmed](https://github.com/SaleemAliMohmmed): the Arabic translation, column help for keyboard and screen readers, and a links table that keeps its buttons in view
+- [BernardoCarvajal](https://github.com/BernardoCarvajal): nine more currency symbols
+- [sarthakshetty94](https://github.com/sarthakshetty94): a clear message at the link limit
+- [Beehtrix](https://github.com/Beehtrix): the developer hooks page, Self-check answers and tests
+
+## Related projects
+
+- [Catalog Checkup](https://github.com/kiajahan/catalog-checkup): finds WooCommerce products customers cannot buy, such as ones with no price or a broken buy link.
+- [Product Price Reader](https://github.com/kiajahan/product-price-reader): the price reading part of this plugin as a PHP library.
 
 ## License
 

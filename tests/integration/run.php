@@ -552,6 +552,29 @@ try {
 	rpw_eq( 'ok', $last->status ?? null, 'after choosing the link currency the price is compared' );
 	rpw_eq( $mails_before + 1, count( $rpw_mails ), 'and the cheaper rival is emailed' );
 
+	// "lei" (Romania or Moldova) and "KSh" are not codes. Older versions saved them as LEI and KSH.
+	$p8b                        = rpw_product( 100, array( $base . 'lei' ) );
+	$created[]                  = $p8b;
+	$h8b                        = RPW_DB::hash( $base . 'lei' );
+	$rpw_pages[ $base . 'lei' ] = rpw_page( 10, 'lei' );
+	RPW_DB::add( $p8b, $base . 'lei', array( 'status' => 'norate', 'raw_price' => 10.0, 'raw_currency' => 'LEI', 'currency' => $shop ) );
+	rpw_eq( 'LEI', RPW_DB::latest_for_product( $p8b )[ $h8b ]->raw_currency ?? null, 'lei: a result of an older version says LEI' );
+	RPW_Checker::check_product( $p8b );
+	$last = RPW_DB::latest_for_product( $p8b )[ $h8b ] ?? null;
+	rpw_eq( array( 'nocurrency', null ), array( $last->status ?? 'no row', $last->raw_currency ?? null ), 'lei: the next check says "currency unknown"' );
+	$links8b                = RPW_Settings::links( $p8b );
+	$links8b[0]['currency'] = 'RON';
+	update_post_meta( $p8b, '_rpw_links', $links8b );
+	RPW_Checker::check_product( $p8b );
+	$last = RPW_DB::latest_for_product( $p8b )[ $h8b ] ?? null;
+	rpw_eq( 'RON', $last->raw_currency ?? null, 'lei: a link set to RON is read in RON' );
+	rpw_eq( true, in_array( $last->status ?? null, array( 'ok', 'norate' ), true ), 'lei: and is not reported as a different currency' );
+	$links8b[0]['currency'] = '';
+	update_post_meta( $p8b, '_rpw_links', $links8b );
+	$rpw_pages[ $base . 'lei' ] = rpw_page( 10, 'KSh' );
+	RPW_Checker::check_product( $p8b );
+	rpw_eq( 'KES', RPW_DB::latest_for_product( $p8b )[ $h8b ]->raw_currency ?? null, 'KSh is saved as KES' );
+
 	// ------------------- 6e. 0.2.4: variant proof, changed links, rates.
 	echo "\n# A variant hint must be proven; changed links; today's rates\n";
 	$p9                        = rpw_product( 100, array( $base . 'uv' ) );
@@ -899,6 +922,38 @@ try {
 	RPW_Checker::check_product( $p18 );
 	rpw_eq( 'noprice', RPW_DB::latest_for_product( $p18 )[ RPW_DB::hash( $base . 'neg' ) ]->status ?? null, 'a page priced at -1 gives no price' );
 	rpw_eq( null, RPW_Checker::summary( $p18 )['lowest'], 'and is never the cheapest rival' );
+
+	// ------------------------------------------- 6k2. the filters of the overview.
+	echo "\n# Overview: the Market filter has a button, and both filters keep each other\n";
+	$rpw_overview = static function ( array $query ) {
+		$before = $_GET;
+		$_GET   = $query;
+		ob_start();
+		$render = new ReflectionMethod( 'RPW_Admin', 'render_overview' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$render->setAccessible( true );
+		}
+		$render->invoke( null );
+		$_GET = $before;
+		$doc  = new DOMDocument();
+		libxml_use_internal_errors( true );
+		$doc->loadHTML( '<?xml encoding="UTF-8"><div>' . ob_get_clean() . '</div>' );
+		libxml_clear_errors();
+		return new DOMXPath( $doc );
+	};
+	$rpw_link = static function ( DOMXPath $x ) {
+		// The link right after the Market form.
+		$query = array();
+		parse_str( (string) wp_parse_url( $x->evaluate( 'string(//form[contains(@class,"rpw-cur-filter")]/following-sibling::a[1]/@href)' ), PHP_URL_QUERY ), $query );
+		return $query;
+	};
+	$x = $rpw_overview( array( 'cur' => 'GBP', 'cheaper' => '1' ) );
+	rpw_eq( 1.0, $x->evaluate( 'count(//form[contains(@class,"rpw-cur-filter")]//button[@type="submit"])' ), 'the Market filter has a submit button' );
+	rpw_eq( 0.0, $x->evaluate( 'count(//form[contains(@class,"rpw-cur-filter")]//*[@onchange])' ), 'and does not send itself while choosing' );
+	rpw_eq( '1', $x->evaluate( 'string(//form[contains(@class,"rpw-cur-filter")]//input[@name="cheaper"]/@value)' ), 'choosing a market keeps "Only where a rival is cheaper"' );
+	rpw_eq( array( 'page' => RPW_Admin::PAGE, 'cur' => 'GBP' ), $rpw_link( $x ), '"Show all products" keeps the chosen market' );
+	rpw_eq( array( 'page' => RPW_Admin::PAGE ), $rpw_link( $rpw_overview( array( 'cheaper' => '1' ) ) ), 'and adds none when no market is chosen' );
+	rpw_eq( array( 'page' => RPW_Admin::PAGE, 'cheaper' => '1', 'cur' => 'GBP' ), $rpw_link( $rpw_overview( array( 'cur' => 'GBP' ) ) ), '"Only where a rival is cheaper" keeps it too' );
 
 	// ------------------------------------------- 6l. 0.2.12 fixes.
 	echo "\n# A page in another currency is not relabelled; the result write checks for setting changes\n";

@@ -32,6 +32,16 @@ The integration tests create and delete test products in your local site. Compet
 
 If you fix a bug, add a test that fails without your fix. If you add a feature, add tests for it.
 
+### Accessibility
+
+For every change to an admin screen, check these by hand:
+
+- **Keyboard only.** Put the mouse away. Every button, link and field can be reached with Tab and used with Enter or Space, you can always see where the focus is, and nothing happens just because you moved through a list.
+- **Names.** Every field, button and table column has a name a screen reader can say. A button that repeats in every row names its product.
+- **Not by colour alone.** Whatever a colour says is also there in words. Text has a contrast of at least 4.5 to 1 with its background.
+- **Zoom and small screens.** At 200% zoom and at 390 pixels wide, nothing is cut off or covered.
+- **Right to left.** Set the site language to Persian and look at the screen again.
+
 ## Code style
 
 - Follow the [WordPress PHP coding standards](https://developer.wordpress.org/coding-standards/wordpress-coding-standards/php/).

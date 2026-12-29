@@ -1,0 +1,31 @@
+name: Documentation
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '0 6 1 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    name: Links and pictures
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Files, pictures and headings exist
+        run: python3 tools/check_docs.py
+      - name: Websites still answer
+        # Once a month or by hand: a site that is down for a minute should not fail a pull request.
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: python3 tools/check_docs.py --web
+      - name: CHANGELOG.md matches readme.txt
+        run: |
+          python3 tools/build_changelog.py
+          git diff --exit-code -- CHANGELOG.md || {
+            echo '::error::Run "python tools/build_changelog.py" and commit CHANGELOG.md.'
+            exit 1
+          }

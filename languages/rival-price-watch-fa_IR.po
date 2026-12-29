@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Rival Price Watch 0.5.4\n"
+"Project-Id-Version: Rival Price Watch 0.5.5\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -142,6 +142,9 @@ msgstr "بازار"
 msgid "All markets (largest percentage discount first)"
 msgstr "همه بازارها (بیشترین درصد کاهش قیمت در ابتدا)"
 
+msgid "Filter"
+msgstr "اعمال فیلتر"
+
 msgid "Show all products"
 msgstr "نمایش همه محصولات"
 
@@ -282,8 +285,8 @@ msgid "Exchange rates"
 msgstr "نرخ تبدیل ارز"
 
 #, php-format
-msgid "Rival prices in another currency are converted to your shop currency (%s) before comparing. Fill in only the currencies your competitors use; leave the rest empty."
-msgstr "قیمت رقبایی که با ارز دیگری می‌فروشند، پیش از مقایسه به واحد پول فروشگاه شما (%s) تبدیل می‌شود. فقط ارزهایی را که رقبایتان استفاده می‌کنند پر کنید و بقیه را خالی بگذارید."
+msgid "Rivals are compared in the currency they sell in. If you have not set your own price in that currency, your shop price (%s) is converted with these rates. The overview also uses them to show rival prices in your shop currency. Fill in only the currencies your competitors use; leave the rest empty."
+msgstr "هر رقیب با همان ارزی مقایسه می‌شود که با آن می‌فروشد. اگر برای آن ارز قیمتی تعیین نکرده باشید، قیمت فروشگاه شما (%s) با این نرخ‌ها تبدیل می‌شود. نمای کلی هم با همین نرخ‌ها قیمت رقبا را به واحد پول فروشگاه شما نشان می‌دهد. فقط ارزهایی را که رقبایتان استفاده می‌کنند پر کنید و بقیه را خالی بگذارید."
 
 msgid "Rial and toman are converted automatically (1 toman = 10 rials)."
 msgstr "ریال و تومان خودکار به هم تبدیل می‌شوند (هر تومان = ۱۰ ریال)."
@@ -488,6 +491,15 @@ msgstr "پزو مکزیک"
 
 msgid "South African rand"
 msgstr "راند آفریقای جنوبی"
+
+msgid "Kenyan shilling"
+msgstr "شیلینگ کنیا"
+
+msgid "Romanian leu"
+msgstr "لئوی رومانی"
+
+msgid "Moldovan leu"
+msgstr "لئوی مولداوی"
 
 msgid "The exchange-rate service returned no rates."
 msgstr "سرویس نرخ ارز هیچ نرخی برنگرداند."

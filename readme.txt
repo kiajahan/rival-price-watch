@@ -4,7 +4,7 @@ Tags: woocommerce, price tracking, competitor prices, price monitor, price alert
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.5.4
+Stable tag: 0.5.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -37,7 +37,7 @@ Most online shops publish their product data in a standard format (schema.org) s
 * Shows the difference as a percentage and as an amount in your currency
 * Markets by currency: rivals are grouped by the currency they sell in (USD, EUR, IRT, ...) and compared in that currency. Set your own price per market (for example 79 USD or 72 EUR); without it the shop price is converted (marked ≈)
 * Overview filter per market, and alert emails grouped by currency
-* 45 well-known currencies: rival prices in another currency are converted to your shop currency before comparing. Rates can be entered by hand or filled in with one click (official rates from open.er-api.com, only when you click)
+* 48 well-known currencies: your exchange rates convert your shop price to the rival's currency when you have not set a price for that market, and show rival prices in your shop currency in the overview. Rates can be entered by hand or filled in with one click (official rates from open.er-api.com, only when you click)
 * Iranian rial and toman (IRT) are converted to each other automatically. For rial and toman shops, rates are entered by hand because official rates are far from the market rate
 * A price multiplier per link, for sites that show prices without tax
 * Reads prices written with Persian or Arabic digits and both 1,234.56 and 1.234,56 styles
@@ -159,6 +159,13 @@ No. It only reads and reports. Your prices are never changed.
 4. The Self-check tab, listing products with missing or wrong product data.
 
 == Changelog ==
+
+= 0.5.5 =
+
+* Fixed: "KSh" on a competitor page is now read as Kenyan shilling (KES). "lei" is no longer read as a currency that does not exist: Romania and Moldova both use it, so the link shows "currency unknown" until you choose RON or MDL for it.
+* Added Kenyan shilling, Romanian leu and Moldovan leu to the currency list.
+* The Market filter on the overview has a Filter button and no longer reloads the page while you are choosing, which makes it usable with the keyboard. "Show all products" keeps the chosen market.
+* The text about exchange rates now says what really happens: rivals are compared in the currency they sell in, and your shop price is the one that is converted.
 
 = 0.5.4 =
 
