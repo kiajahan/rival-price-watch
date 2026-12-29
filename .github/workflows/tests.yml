@@ -98,7 +98,9 @@ jobs:
           wp config create --dbname=wordpress --dbuser=root --dbpass=root --dbhost=127.0.0.1:3306
           wp core install --url=http://localhost --title=Test --admin_user=admin --admin_password=password --admin_email=admin@example.org --skip-email
           wp plugin install woocommerce ${{ matrix.woocommerce }}
-          ln -s "$GITHUB_WORKSPACE" wp-content/plugins/rival-price-watch
+          # The tests run on the zip that people download, not on the working folder.
+          python3 "$GITHUB_WORKSPACE/tools/build-zip.py"
+          unzip -q "$(ls "$GITHUB_WORKSPACE"/../rival-price-watch-*.zip | grep -v wporg)" -d wp-content/plugins
           wp plugin activate woocommerce
           # WooCommerce's setup wizard redirects (and exits) on the first admin page load after activation.
           # WP-CLI loads the admin context for plugin commands, so clear that redirect and use the plain CLI context.
