@@ -31,6 +31,10 @@ msgstr ""
 msgid "Paste a link first."
 msgstr ""
 
+#, php-format
+msgid "You can add up to %d competitor links per product."
+msgstr ""
+
 msgid "Finding your products…"
 msgstr ""
 

@@ -124,6 +124,7 @@
 		if ( e.target.closest( '.rpw-add' ) ) {
 			e.preventDefault();
 			if ( tbody.rows.length >= max ) {
+				show( '', [], [ cfg.maxlinks ], true );
 				return;
 			}
 			tbody.appendChild( tpl.content.cloneNode( true ) );
@@ -140,6 +141,10 @@
 			var row = rm.closest( 'tr' );
 			if ( tbody.rows.length > 1 ) {
 				row.remove();
+				if ( preview && cfg.maxlinks && preview.textContent.indexOf( cfg.maxlinks ) !== -1 ) {
+					preview.hidden = true;
+					preview.textContent = '';
+				}
 			} else {
 				row.querySelectorAll( 'input, select' ).forEach( function ( i ) {
 					if ( 'SELECT' === i.tagName ) {

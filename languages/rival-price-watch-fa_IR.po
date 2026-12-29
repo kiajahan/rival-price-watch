@@ -32,6 +32,10 @@ msgstr "آزمایش انجام نشد. دوباره تلاش کنید."
 msgid "Paste a link first."
 msgstr "اول یک لینک وارد کنید."
 
+#, php-format
+msgid "You can add up to %d competitor links per product."
+msgstr ""
+
 msgid "Finding your products…"
 msgstr "در حال پیدا کردن محصولات شما…"
 
