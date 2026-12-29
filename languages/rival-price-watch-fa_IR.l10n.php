@@ -8,6 +8,7 @@ return ['domain'=>'rival-price-watch','plural-forms'=>'nplurals=1; plural=0;','l
 'Reading the page…'=>'در حال خواندن صفحه…',
 'The test could not be run. Please try again.'=>'آزمایش انجام نشد. دوباره تلاش کنید.',
 'Paste a link first.'=>'اول یک لینک وارد کنید.',
+'You can add up to %d competitor links per product.'=>'برای هر محصول حداکثر %d لینک رقیب می‌توانید اضافه کنید.',
 'Finding your products…'=>'در حال پیدا کردن محصولات شما…',
 'Checked %1$d of %2$d products. %3$d need attention.'=>'%1$d از %2$d محصول بررسی شد. %3$d مورد نیاز به رسیدگی دارد.',
 'Done. Loading the results…'=>'تمام شد. در حال بارگذاری نتیجه‌ها…',

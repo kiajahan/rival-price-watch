@@ -34,7 +34,7 @@ msgstr "اول یک لینک وارد کنید."
 
 #, php-format
 msgid "You can add up to %d competitor links per product."
-msgstr ""
+msgstr "برای هر محصول حداکثر %d لینک رقیب می‌توانید اضافه کنید."
 
 msgid "Finding your products…"
 msgstr "در حال پیدا کردن محصولات شما…"

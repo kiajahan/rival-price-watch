@@ -32,6 +32,10 @@ msgstr "تعذّر تشغيل الاختبار. يُرجى المحاولة مر
 msgid "Paste a link first."
 msgstr "الصق رابطًا أولًا."
 
+#, php-format
+msgid "You can add up to %d competitor links per product."
+msgstr "الحد الأقصى لروابط المنافسين لكل منتج هو %d."
+
 msgid "Finding your products…"
 msgstr "جارٍ البحث عن منتجاتك…"
 

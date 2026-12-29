@@ -8,6 +8,7 @@ return ['domain'=>'rival-price-watch','plural-forms'=>'nplurals=6; plural=(n==0 
 'Reading the page…'=>'جارٍ قراءة الصفحة…',
 'The test could not be run. Please try again.'=>'تعذّر تشغيل الاختبار. يُرجى المحاولة مرة أخرى.',
 'Paste a link first.'=>'الصق رابطًا أولًا.',
+'You can add up to %d competitor links per product.'=>'الحد الأقصى لروابط المنافسين لكل منتج هو %d.',
 'Finding your products…'=>'جارٍ البحث عن منتجاتك…',
 'Checked %1$d of %2$d products. %3$d need attention.'=>'تم فحص %1$d من أصل %2$d منتج. %3$d بحاجة إلى مراجعة.',
 'Done. Loading the results…'=>'تم. جارٍ تحميل النتائج…',

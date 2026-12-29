@@ -8,6 +8,7 @@ return ['domain'=>'rival-price-watch','plural-forms'=>'nplurals=2; plural=(n != 
 'Reading the page…'=>'Sayfa okunuyor…',
 'The test could not be run. Please try again.'=>'Test çalıştırılamadı. Lütfen tekrar deneyin.',
 'Paste a link first.'=>'Önce bir bağlantı yapıştırın.',
+'You can add up to %d competitor links per product.'=>'Ürün başına en fazla %d rakip bağlantısı ekleyebilirsiniz.',
 'Finding your products…'=>'Ürünleriniz aranıyor…',
 'Checked %1$d of %2$d products. %3$d need attention.'=>'%2$d üründen %1$d tanesi kontrol edildi. %3$d ürünün incelenmesi gerekiyor.',
 'Done. Loading the results…'=>'Tamamlandı. Sonuçlar yükleniyor…',

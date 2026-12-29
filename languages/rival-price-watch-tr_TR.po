@@ -32,6 +32,10 @@ msgstr "Test çalıştırılamadı. Lütfen tekrar deneyin."
 msgid "Paste a link first."
 msgstr "Önce bir bağlantı yapıştırın."
 
+#, php-format
+msgid "You can add up to %d competitor links per product."
+msgstr "Ürün başına en fazla %d rakip bağlantısı ekleyebilirsiniz."
+
 msgid "Finding your products…"
 msgstr "Ürünleriniz aranıyor…"
 
