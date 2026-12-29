@@ -4,7 +4,7 @@ Tags: woocommerce, price tracking, competitor prices, price monitor, price alert
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.5.4
+Stable tag: 0.5.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -159,6 +159,13 @@ No. It only reads and reports. Your prices are never changed.
 4. The Self-check tab, listing products with missing or wrong product data.
 
 == Changelog ==
+
+= 0.5.5 =
+
+* Fixed: "KSh" on a competitor page is now read as Kenyan shilling (KES). "lei" is no longer read as a currency that does not exist: Romania and Moldova both use it, so the link shows "currency unknown" until you choose RON or MDL for it.
+* Added Kenyan shilling, Romanian leu and Moldovan leu to the currency list.
+* The Market filter on the overview has a Filter button and no longer reloads the page while you are choosing, which makes it usable with the keyboard. "Show all products" keeps the chosen market.
+* The text about exchange rates now says what really happens: rivals are compared in the currency they sell in, and your shop price is the one that is converted.
 
 = 0.5.4 =
 
